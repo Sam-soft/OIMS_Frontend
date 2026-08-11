@@ -1,0 +1,4 @@
+/* The portal pages bring their own cards; the shell adds no chrome of its own. */
+:host {
+  display: block;
+}

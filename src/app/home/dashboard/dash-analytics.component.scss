@@ -176,6 +176,102 @@
   overflow-x: auto;
 }
 
+/*
+ * ApexCharts surfaces, restated from the app's theme variables.
+ *
+ * Apex ships a fixed light palette for its tooltips and paints axis colours as SVG
+ * presentation attributes, so on a dark theme the tooltip stayed white-on-white and the
+ * gridlines glared. ::ng-deep is needed because the chart DOM belongs to the
+ * ng-apexcharts child component, and !important because Apex writes some of these as
+ * inline styles.
+ */
+:host ::ng-deep {
+  .apexcharts-tooltip,
+  .apexcharts-tooltip.apexcharts-theme-light,
+  .apexcharts-tooltip.apexcharts-theme-dark {
+    background: var(--app-card, #ffffff) !important;
+    color: var(--app-text, #1f2937);
+    border: 1px solid var(--app-border, #dbe2ea) !important;
+    box-shadow: 0 10px 26px rgba(15, 23, 42, 0.22);
+  }
+
+  .apexcharts-tooltip-title {
+    background: var(--app-surface, #f8fafc) !important;
+    border-bottom: 1px solid var(--app-border, #dbe2ea) !important;
+    color: var(--app-text, #1f2937);
+    font-weight: 600;
+  }
+
+  .apexcharts-tooltip-series-group,
+  .apexcharts-tooltip-series-group.apexcharts-active {
+    background: transparent !important;
+    color: var(--app-text, #1f2937);
+  }
+
+  .apexcharts-tooltip-text,
+  .apexcharts-tooltip-text-y-label,
+  .apexcharts-tooltip-text-y-value,
+  .apexcharts-tooltip-text-goals-label,
+  .apexcharts-tooltip-text-goals-value {
+    color: var(--app-text, #1f2937);
+  }
+
+  /* The floating axis labels that follow the crosshair. */
+  .apexcharts-xaxistooltip,
+  .apexcharts-yaxistooltip {
+    background: var(--app-card, #ffffff) !important;
+    color: var(--app-text, #1f2937) !important;
+    border-color: var(--app-border, #dbe2ea) !important;
+  }
+  .apexcharts-xaxistooltip-bottom::before {
+    border-bottom-color: var(--app-border, #dbe2ea) !important;
+  }
+  .apexcharts-xaxistooltip-bottom::after {
+    border-bottom-color: var(--app-card, #ffffff) !important;
+  }
+  .apexcharts-yaxistooltip-left::before {
+    border-left-color: var(--app-border, #dbe2ea) !important;
+  }
+  .apexcharts-yaxistooltip-left::after {
+    border-left-color: var(--app-card, #ffffff) !important;
+  }
+
+  /* Axis furniture: readable on light and dark surfaces alike. */
+  .apexcharts-gridline {
+    stroke: color-mix(in srgb, var(--app-text, #1f2937) 12%, transparent);
+  }
+  .apexcharts-xaxis line,
+  .apexcharts-yaxis line,
+  .apexcharts-xaxis-tick {
+    stroke: color-mix(in srgb, var(--app-text, #1f2937) 20%, transparent);
+  }
+  .apexcharts-xaxis-label,
+  .apexcharts-yaxis-label,
+  .apexcharts-xaxis-title-text,
+  .apexcharts-yaxis-title-text {
+    fill: var(--app-text, #1f2937) !important;
+  }
+  .apexcharts-legend-text {
+    color: var(--app-text, #1f2937) !important;
+  }
+  /* Slice labels stay light: they sit on top of the series colour. */
+  .apexcharts-datalabels text {
+    fill: #ffffff;
+  }
+}
+
+/* Stands in for a chart that has no data to draw. */
+.chart-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 200px;
+  padding: 1rem;
+  text-align: center;
+  font-size: 0.85rem;
+  color: #6c757d;
+}
+
 .renewal-item,
 .activity-item {
   display: flex;

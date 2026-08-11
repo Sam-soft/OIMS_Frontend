@@ -149,6 +149,7 @@ export class Procurement implements OnInit {
       String(r.Reference || '').toLowerCase().includes(q)
       || String(r.Item || '').toLowerCase().includes(q)
       || String(r.Status || '').toLowerCase().includes(q)
+      || String(r.RequestedByName || '').toLowerCase().includes(q)
     );
   }
 

@@ -27,11 +27,22 @@ export const NavigationItems: NavigationItem[] = [
     icon: 'icon-group',
     children: [
       {
+        // The organisation-wide dashboard. An employee gets My Dashboard instead.
         id: 'dashboard',
         title: 'Dashboard',
         type: 'item',
         url: '/analytics',
-        icon: 'feather icon-home'
+        icon: 'feather icon-home',
+        allowedRoles: ['Admin', 'HR']
+      },
+      {
+        // Inventory-wide activity: assets added, assigned, returned, reported, resolved.
+        id: 'notifications',
+        title: 'Notifications',
+        type: 'item',
+        url: '/notifications',
+        icon: 'feather icon-bell',
+        allowedRoles: ['Admin', 'HR']
       },
       {
         id: 'basic',
@@ -44,9 +55,11 @@ export const NavigationItems: NavigationItem[] = [
             title: 'Inventory Management',
             type: 'item',
             url: '/inventory',
-            icon: 'feather icon-box'
+            icon: 'feather icon-box',
+            allowedRoles: ['Admin', 'HR']
           },
-         
+          
+          
           {
             id: 'user-management',
             title: 'User\nManagement',
@@ -71,8 +84,67 @@ export const NavigationItems: NavigationItem[] = [
               }
             ]
           },
+          
         ]
-      }
+      },
+      {
+            id: 'my-inventory',
+            title: 'My Inventory',
+            type: 'collapse',
+            url: '/portal/my-inventory',
+            icon: 'feather icon-box',
+            children: [
+              {
+                id: 'my-dashboard',
+                title: 'My Dashboard',
+                type: 'item',
+                url: '/portal/dashboard',
+                icon: 'feather icon-home'
+              },
+              {
+                id: 'my-assets',
+                title: 'My Assets',
+                type: 'item',
+                url: '/portal/my-assets',
+                icon: 'feather icon-monitor'
+              },
+              {
+                id: 'request-equipment',
+                title: 'Request Asset',
+                type: 'item',
+                url: '/portal/request-equipment',
+                icon: 'feather icon-shopping-cart'
+              },
+              {
+                id: 'report-issue',
+                title: 'Report an Issue',
+                type: 'item',
+                url: '/portal/report-issue',
+                icon: 'feather icon-alert-triangle'
+              },
+              {
+                id: 'my-history',
+                title: 'My History',
+                type: 'item',
+                url: '/portal/my-history',
+                icon: 'feather icon-clock'
+              },
+              {
+                id: 'my-reports',
+                title: 'My Reports',
+                type: 'item',
+                url: '/portal/my-reports',
+                icon: 'feather icon-file-text'
+              },
+              {
+                id: 'my-profile',
+                title: 'My Profile',
+                type: 'item',
+                url: '/users/profile',
+                icon: 'feather icon-user'
+              },
+            ]
+          }
     ]
   },
   // {

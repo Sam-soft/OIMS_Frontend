@@ -1,3 +1,6 @@
+<!-- Standing reminder of employee submissions still waiting on an answer. -->
+<app-pending-actions-alert></app-pending-actions-alert>
+
 <div class="dashboard-shell">
   <div class="hero-card">
     <div class="row g-4 align-items-center">
@@ -60,7 +63,7 @@
   
     <div class="col-xl-8">
       <app-card cardTitle="Inventory trend" cardClass="dashboard-card chart-card h-100">
-        @if (showCharts) {
+        @if (!isLoading) {
           <apx-chart
             #inventoryTrendChart
             [series]="chartOptions.series!"
@@ -79,7 +82,10 @@
     </div>
     <div class="col-xl-4">
       <app-card cardTitle="Asset health" cardClass="dashboard-card chart-card h-100">
-        @if (showCharts) {
+        @if (!hasAssetHealthData && !isLoading) {
+          <div class="chart-empty">No assets recorded yet, so there is nothing to break down here.</div>
+        }
+        @if (!isLoading && hasAssetHealthData) {
           <apx-chart
             #assetHealthChart
             [series]="statusChartOptions.series!"
@@ -98,7 +104,7 @@
 
   <div class="row g-4 mt-1">
     <div class="col-xl-7">
-      <app-card cardTitle="Low-stock alerts" cardClass="dashboard-card pair-card h-100">
+      <app-card cardTitle="Warranty watch" cardClass="dashboard-card pair-card h-100">
         <ul class="renewal-list">
           @for (item of lowStockAlerts; track $index) {
             <li class="renewal-item">
@@ -106,12 +112,14 @@
                 <div class="renewal-name">{{ item.name }}</div>
                 <div class="renewal-owner">{{ item.detail }}</div>
               </div>
-              <span class="badge bg-danger">{{ item.quantity }} left</span>
+              <span class="badge" [ngClass]="item.quantity < 0 ? 'bg-danger' : 'bg-warning text-dark'">
+                {{ item.quantity < 0 ? 'Expired' : item.quantity + ' day(s) left' }}
+              </span>
             </li>
           }
           @if (!lowStockAlerts.length) {
             <li class="renewal-item">
-              <div class="renewal-owner">No low-stock components detected.</div>
+              <div class="renewal-owner">No warranty ends within the next 30 days.</div>
             </li>
           }
         </ul>

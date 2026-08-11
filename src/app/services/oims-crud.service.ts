@@ -163,6 +163,10 @@ export interface ProcurementRequest {
   Item: string;
   Quantity: number;
   Status?: string | null;
+  /** Set when an employee raised the request from their own portal. */
+  RequestedByEmployeeId?: number | null;
+  RequestedByName?: string | null;
+  Justification?: string | null;
   CreatedAt?: string | null;
 }
 
@@ -386,8 +390,13 @@ export class OimsCrudService {
     return this.http.post<DetailedAsset>(`${this.apiUrl}/detailed/assets/${id}/restore`, {});
   }
 
-  getDetailedAssets() {
-    return this.http.get<DetailedAsset[]>(`${this.apiUrl}/detailed/assets`);
+  /** `limit` raises the page size for screens that aggregate the whole list (max 1000). */
+  getDetailedAssets(limit?: number) {
+    const params: any = {};
+    if (limit != null) {
+      params.limit = limit;
+    }
+    return this.http.get<DetailedAsset[]>(`${this.apiUrl}/detailed/assets`, { params });
   }
 
   getDetailedAsset(id: number) {
@@ -432,10 +441,13 @@ export class OimsCrudService {
     return this.http.post<{ returns: any[]; failed_assignment_ids: number[] }>(`${this.apiUrl}/detailed/assignments/bulk/return`, payload);
   }
 
-  getDetailedHistory(detailedAssetId?: number) {
+  getDetailedHistory(detailedAssetId?: number, limit?: number) {
     const params: any = {};
     if (detailedAssetId != null) {
       params.detailed_asset_id = detailedAssetId;
+    }
+    if (limit != null) {
+      params.limit = limit;
     }
     return this.http.get<DetailedAssetHistory[]>(`${this.apiUrl}/detailed/history`, { params });
   }
@@ -445,8 +457,12 @@ export class OimsCrudService {
   }
 
   // Procurement endpoints
-  getProcurements() {
-    return this.http.get<ProcurementRequest[]>(`${this.apiUrl}/procurements/`);
+  getProcurements(limit?: number) {
+    const params: any = {};
+    if (limit != null) {
+      params.limit = limit;
+    }
+    return this.http.get<ProcurementRequest[]>(`${this.apiUrl}/procurements/`, { params });
   }
 
   createProcurement(payload: Partial<ProcurementRequest>) {
@@ -491,8 +507,12 @@ export class OimsCrudService {
     return this.http.put<any>(`${this.apiUrl}/maintenance/vendors/${id}`, payload);
   }
 
-  getWorkOrders() {
-    return this.http.get<any[]>(`${this.apiUrl}/maintenance/workorders`);
+  getWorkOrders(limit?: number) {
+    const params: any = {};
+    if (limit != null) {
+      params.limit = limit;
+    }
+    return this.http.get<any[]>(`${this.apiUrl}/maintenance/workorders`, { params });
   }
 
   createWorkOrder(payload: any) {
@@ -505,5 +525,24 @@ export class OimsCrudService {
 
   getWorkOrdersForAsset(detailedAssetId: number) {
     return this.http.get<any[]>(`${this.apiUrl}/maintenance/assets/${detailedAssetId}/workorders`);
+  }
+
+  /**
+   * Take an asset in for repair: it is returned from whoever holds it and moves into
+   * Maintenance, where it cannot be assigned until the work order is resolved.
+   */
+  startWorkOrder(workOrderId: number) {
+    return this.http.put<any>(`${this.apiUrl}/maintenance/workorders/${workOrderId}/start`, {});
+  }
+
+  /**
+   * Close a reported issue. Who resolved it and when are stamped by the backend from the
+   * caller's token, so they cannot be spoofed from here.
+   */
+  resolveWorkOrder(
+    workOrderId: number,
+    payload: { Resolution?: string; RepairCost?: number; VendorId?: number; Status?: string; AssetStatus?: string }
+  ) {
+    return this.http.put<any>(`${this.apiUrl}/maintenance/workorders/${workOrderId}/resolve`, payload);
   }
 }

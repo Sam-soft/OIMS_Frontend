@@ -1,0 +1,141 @@
+<div class="card">
+  <div class="card-header">
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mt-3">
+      <div>
+        <h5 class="mb-1">My Dashboard</h5>
+        <p class="text-muted mb-0">
+          {{ summary?.FullName || 'Your' }}<span *ngIf="summary?.Designation"> &middot; {{ summary?.Designation }}</span>
+          <span *ngIf="summary?.Department"> &middot; {{ summary?.Department }}</span>
+        </p>
+      </div>
+      <a class="btn btn-sm btn-outline-primary" routerLink="/portal/request-equipment">Request Asset</a>
+    </div>
+  </div>
+
+  <div class="card-body">
+    <div *ngIf="isLoading" class="text-center py-4">Loading your workspace...</div>
+    <div *ngIf="loadFailed" class="alert alert-warning">
+      Unable to load your workspace right now. Please refresh the page or try again shortly.
+    </div>
+
+    <div *ngIf="!isLoading" class="row g-3">
+      <div class="col-6 col-lg-3" *ngFor="let tile of tiles">
+        <div class="stat-tile" [ngClass]="tile.modifier">
+          <div class="stat-value">{{ tile.value }}</div>
+          <div class="stat-label">{{ tile.label }}</div>
+          <div class="stat-note">{{ tile.note }}</div>
+        </div>
+      </div>
+    </div>
+
+    <div *ngIf="!isLoading" class="row g-3 mt-1">
+      <div class="col-lg-6">
+        <h6 class="mt-3 mb-2">Assets I hold</h6>
+        <div class="table-responsive">
+          <table class="table table-sm table-striped align-middle mb-1">
+            <thead>
+              <tr>
+                <th>Tag</th>
+                <th>Asset</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let asset of recentAssets">
+                <td class="text-nowrap">{{ asset.AssetTag || '—' }}</td>
+                <td>{{ asset.Name }}<div class="text-muted small">{{ asset.MakeModel || '—' }}</div></td>
+                <td><span class="badge" [ngClass]="badgeClass(asset.Status)">{{ asset.Status || 'Unknown' }}</span></td>
+              </tr>
+              <tr *ngIf="!assets.length">
+                <td colspan="3" class="text-center text-muted">Nothing is assigned to you at the moment.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <a *ngIf="assets.length > recentAssets.length" class="small" routerLink="/portal/my-assets">
+          View all {{ assets.length }} assets
+        </a>
+      </div>
+
+      <div class="col-lg-6">
+        <h6 class="mt-3 mb-2">Warranty watchlist</h6>
+        <div *ngIf="!warrantyWatchlist.length" class="text-muted small py-2">
+          No warranty on your assets ends within the next {{ warrantyWindowDays }} days.
+        </div>
+        <ul class="list-unstyled mb-0">
+          <li *ngFor="let asset of warrantyWatchlist" class="watchlist-row">
+            <div>
+              <div class="fw-semibold">{{ asset.AssetTag || asset.Name }}</div>
+              <div class="text-muted small">{{ asset.Name }} &middot; ends {{ formatDate(asset.WarrantyEnd) }}</div>
+            </div>
+            <span class="badge" [ngClass]="warrantyBadgeClass(asset)">{{ warrantyLabel(asset) }}</span>
+          </li>
+        </ul>
+      </div>
+    </div>
+
+    <div *ngIf="!isLoading" class="row g-3 mt-1">
+      <div class="col-lg-6">
+        <h6 class="mt-3 mb-2">
+          My requests
+          <span class="text-muted small fw-normal">({{ openRequests.length }} open of {{ requests.length }})</span>
+        </h6>
+        <div class="table-responsive">
+          <table class="table table-sm table-striped align-middle mb-0">
+            <thead>
+              <tr>
+                <th>Reference</th>
+                <th>Item</th>
+                <th>Qty</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let request of requests | slice:0:5">
+                <td class="text-nowrap">{{ request.Reference || '—' }}</td>
+                <td>{{ request.Item }}</td>
+                <td>{{ request.Quantity }}</td>
+                <td><span class="badge" [ngClass]="badgeClass(request.Status)">{{ request.Status || 'Pending' }}</span></td>
+              </tr>
+              <tr *ngIf="!requests.length">
+                <td colspan="4" class="text-center text-muted">
+                  No requests yet. <a routerLink="/portal/request-equipment">Ask for equipment</a>.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="col-lg-6">
+        <h6 class="mt-3 mb-2">
+          My reported issues
+          <span class="text-muted small fw-normal">({{ openIssues.length }} open of {{ issues.length }})</span>
+        </h6>
+        <div class="table-responsive">
+          <table class="table table-sm table-striped align-middle mb-0">
+            <thead>
+              <tr>
+                <th>Reference</th>
+                <th>Reported</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let issue of issues | slice:0:5">
+                <td class="text-nowrap">{{ issue.Reference || '—' }}</td>
+                <td>{{ formatDate(issue.CreatedAt) }}<div class="text-muted small">{{ issue.Notes }}</div></td>
+                <td><span class="badge" [ngClass]="badgeClass(issue.Status)">{{ issue.Status || 'open' }}</span></td>
+              </tr>
+              <tr *ngIf="!issues.length">
+                <td colspan="3" class="text-center text-muted">
+                  Nothing reported. <a routerLink="/portal/report-issue">Report a problem</a>.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

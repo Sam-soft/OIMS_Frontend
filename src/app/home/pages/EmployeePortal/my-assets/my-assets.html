@@ -1,0 +1,141 @@
+<div class="card">
+  <div class="card-header">
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mt-3">
+      <div>
+        <h5 class="mb-1">My Assets</h5>
+        <p class="text-muted mb-0">Equipment issued to you, with the details recorded against each item.</p>
+      </div>
+      <div class="d-flex align-items-center gap-2 flex-wrap">
+        <span class="count-badge">{{ filteredAssets.length }} asset(s)</span>
+        <button class="btn btn-sm btn-outline-primary" type="button" (click)="downloadPdf()"
+          [disabled]="!filteredAssets.length">Download PDF</button>
+        <button class="btn btn-sm btn-outline-secondary" type="button" (click)="downloadCsv()"
+          [disabled]="!filteredAssets.length">Download CSV</button>
+      </div>
+    </div>
+
+    <div class="filter-toolbar mt-3">
+      <div class="row g-2 align-items-end">
+        <div class="col-12 col-sm-6 col-lg-4">
+          <label class="filter-label" for="myAssetSearch">Search</label>
+          <div class="input-group input-group-sm filter-search">
+            <span class="input-group-text"><i class="feather icon-search"></i></span>
+            <input id="myAssetSearch" class="form-control" placeholder="Tag, name, model or serial"
+              [(ngModel)]="search" (ngModelChange)="onFilterChange()" />
+            <button *ngIf="search" class="btn btn-outline-secondary" type="button" title="Clear search"
+              (click)="search = ''; onFilterChange()"><i class="feather icon-x"></i></button>
+          </div>
+        </div>
+        <div class="col-12 col-sm-6 col-lg-3">
+          <label class="filter-label" for="myAssetCategory">Category</label>
+          <select id="myAssetCategory" class="form-select form-select-sm" [(ngModel)]="selectedCategory"
+            (ngModelChange)="onFilterChange()">
+            <option value="">All categories</option>
+            <option *ngFor="let category of categories" [value]="category">{{ category }}</option>
+          </select>
+        </div>
+        <div class="col-8 col-sm-6 col-lg-3">
+          <label class="filter-label" for="myAssetScope">Scope</label>
+          <div class="filter-switch form-check form-switch mb-0">
+            <input id="myAssetScope" class="form-check-input" type="checkbox" role="switch"
+              [(ngModel)]="includeReturned" (ngModelChange)="onScopeChange()" />
+            <label class="form-check-label ms-2 small" for="myAssetScope">
+              {{ includeReturned ? 'Including returned' : 'Currently held' }}
+            </label>
+          </div>
+        </div>
+        <div class="col-4 col-sm-6 col-lg-2 d-grid">
+          <button class="btn btn-sm btn-outline-secondary" type="button" (click)="resetFilters()"
+            [disabled]="!hasFilters">Reset</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card-body">
+    <div *ngIf="isLoading" class="text-center py-4">Loading your assets...</div>
+    <div *ngIf="loadFailed" class="alert alert-warning">Unable to load your assets right now. Please try again shortly.</div>
+
+    <div *ngIf="!isLoading && !filteredAssets.length && !loadFailed" class="text-center py-4 text-muted">
+      <span *ngIf="!assets.length">Nothing is assigned to you at the moment.</span>
+      <span *ngIf="assets.length">No asset matches the current filters.</span>
+    </div>
+
+    <div *ngIf="!isLoading && filteredAssets.length" class="table-responsive">
+      <table class="table table-striped table-hover align-middle">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Asset Tag</th>
+            <th>Asset</th>
+            <th>Category</th>
+            <th>Serial No</th>
+            <th>Status</th>
+            <th>Assigned</th>
+            <th>Warranty</th>
+            <th>Info</th>
+            <th class="text-end">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let asset of pagedAssets; let i = index">
+            <td>{{ (page - 1) * pageSize + i + 1 }}</td>
+            <td class="text-nowrap">{{ asset.AssetTag || '—' }}</td>
+            <td>
+              {{ asset.Name }}
+              <div class="text-muted small">{{ asset.MakeModel || '—' }}</div>
+            </td>
+            <td>
+              {{ asset.CategoryName || '—' }}
+              <div class="text-muted small">{{ asset.SubCategory || '—' }}</div>
+            </td>
+            <td>{{ asset.SerialNo || '—' }}</td>
+            <td>
+              <span class="badge" [ngClass]="badgeClass(asset.Status)">{{ asset.Status || 'Unknown' }}</span>
+              <div *ngIf="asset.IsReturned" class="text-muted small">Returned {{ formatDate(asset.ReturnedDate) }}</div>
+            </td>
+            <td class="text-nowrap">
+              {{ formatDate(asset.AssignedDate) }}
+              <div class="text-muted small" *ngIf="asset.AssignedBy">by {{ asset.AssignedBy }}</div>
+            </td>
+            <td class="text-nowrap">
+              {{ formatDate(asset.WarrantyEnd) }}
+              <div class="text-danger small" *ngIf="warrantyNote(asset)">{{ warrantyNote(asset) }}</div>
+            </td>
+            <td>
+              <div class="info-wrapper">
+                <span class="info-icon" title="Details">i</span>
+                <div class="info-popover">
+                  <div class="popover-title">Details</div>
+                  <div class="popover-content">
+                    <div *ngIf="asset.Specifications">{{ asset.Specifications }}</div>
+                    <div *ngFor="let line of customValueLines(asset)">{{ line }}</div>
+                    <div *ngIf="asset.Remarks">Remarks: {{ asset.Remarks }}</div>
+                    <div *ngIf="!asset.Specifications && !customValueLines(asset).length && !asset.Remarks"
+                      class="text-muted">No additional info</div>
+                  </div>
+                </div>
+              </div>
+            </td>
+            <td class="text-end">
+              <button class="btn btn-sm btn-outline-danger" type="button" (click)="reportProblem(asset)"
+                [disabled]="!!asset.IsReturned">Report problem</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div *ngIf="filteredAssets.length" class="d-flex justify-content-between align-items-center mt-3">
+      <div><small class="text-muted">Page {{ page }} of {{ totalPages() }}</small></div>
+      <nav>
+        <ul class="pagination pagination-sm mb-0">
+          <li class="page-item" [class.disabled]="page === 1"><a class="page-link" (click)="prevPage()">Prev</a></li>
+          <li class="page-item" *ngFor="let p of [].constructor(totalPages()); let idx = index"
+            [class.active]="page === idx + 1"><a class="page-link" (click)="gotoPage(idx + 1)">{{ idx + 1 }}</a></li>
+          <li class="page-item" [class.disabled]="page === totalPages()"><a class="page-link" (click)="nextPage()">Next</a></li>
+        </ul>
+      </nav>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,57 @@
+<div class="card">
+  <div class="card-header">
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mt-3">
+      <div>
+        <h5 class="mb-1">My Reports</h5>
+        <p class="text-muted mb-0">Download your own inventory records as PDF or CSV.</p>
+      </div>
+      <button class="btn btn-sm btn-primary" type="button" (click)="downloadFullPack()" [disabled]="isLoading">
+        Download Full Pack (PDF)
+      </button>
+    </div>
+
+    <div class="filter-toolbar mt-3">
+      <div class="row g-2 align-items-end">
+        <div class="col-12 col-lg-6">
+          <label class="filter-label" for="reportScope">Asset scope</label>
+          <div class="filter-switch form-check form-switch mb-0">
+            <input id="reportScope" class="form-check-input" type="checkbox" role="switch"
+              [(ngModel)]="includeReturnedAssets" (ngModelChange)="onScopeChange()" />
+            <label class="form-check-label ms-2 small" for="reportScope">
+              {{ includeReturnedAssets ? 'Assets ever issued to me' : 'Assets I currently hold' }}
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card-body">
+    <div *ngIf="isLoading" class="text-center py-4">Preparing your reports...</div>
+
+    <div *ngIf="!isLoading && !hasAnything" class="alert alert-secondary">
+      There is nothing to report yet. Once equipment is assigned to you, or you raise a request, your reports will
+      appear here.
+    </div>
+
+    <div class="row g-3">
+      <div class="col-md-6" *ngFor="let report of reports">
+        <div class="report-tile h-100">
+          <div class="d-flex justify-content-between align-items-start gap-2">
+            <div>
+              <h6 class="mb-1">{{ report.title }}</h6>
+              <p class="text-muted small mb-0">{{ report.description }}</p>
+            </div>
+            <span class="count-badge">{{ report.count() }}</span>
+          </div>
+          <div class="d-flex gap-2 mt-3">
+            <button class="btn btn-sm btn-outline-primary" type="button" (click)="downloadPdf(report)"
+              [disabled]="!report.count()">PDF</button>
+            <button class="btn btn-sm btn-outline-secondary" type="button" (click)="downloadCsv(report)"
+              [disabled]="!report.count()">CSV</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

@@ -1,7 +1,8 @@
 // Angular Import
-import { NgModule } from '@angular/core';
+import { NgModule, inject } from '@angular/core';
 import { Routes, RouterModule } from '@angular/router';
-import { authGuard } from './guards/auth.guard';
+import { authGuard, landingRouteForRole } from './guards/auth.guard';
+import { AuthService } from './services/auth.service';
 
 // project import
 import { AdminComponent } from './theme/layout/admin/admin.component';
@@ -13,14 +14,23 @@ const routes: Routes = [
     component: AdminComponent,
     children: [
       {
+        // Admin and HR land on the organisation dashboard; everyone else on their own.
         path: '',
-        redirectTo: '/analytics',
-        pathMatch: 'full'
+        pathMatch: 'full',
+        redirectTo: () => landingRouteForRole(inject(AuthService).role)
       },
       {
         path: 'analytics',
         loadComponent: () => import('./home/dashboard/dash-analytics.component').then((c) => c.DashAnalyticsComponent),
-        canActivate: [authGuard]
+        canActivate: [authGuard],
+        data: { roles: ['Admin', 'HR'] }
+      },
+      {
+        // Inventory-wide activity feed that sits under the dashboard.
+        path: 'notifications',
+        loadComponent: () => import('./home/notifications/notifications').then((c) => c.Notifications),
+        canActivate: [authGuard],
+        data: { roles: ['Admin', 'HR'] }
       },
       // {
       //   path: 'component',
@@ -48,8 +58,12 @@ const routes: Routes = [
       //   canActivate: [authGuard]
       // },
       {
+        // Inventory administration. Employees work from /portal instead, so the whole
+        // area - not just its menu entry - is closed to them.
         path: 'inventory',
         loadComponent: () => import('./home/pages/InventoryManagement/inventory-management').then((c) => c.InventoryManagement),
+        canActivate: [authGuard],
+        data: { roles: ['Admin', 'HR'] },
         children: [
           {
             path: '',
@@ -170,8 +184,61 @@ const routes: Routes = [
             canActivate: [authGuard]
           },
           {
+            // Faults and equipment requests raised by employees from their own workspace.
+            path: 'employee-requests',
+            loadComponent: () =>
+              import('./home/pages/InventoryManagement/employee-requests/employee-requests').then((c) => c.EmployeeRequests),
+            canActivate: [authGuard]
+          },
+          {
             path: 'detailed-asset/:id',
             loadComponent: () => import('./home/pages/InventoryManagement/detailed-asset-detail/detailed-asset-detail').then((c) => c.DetailedAssetDetail),
+            canActivate: [authGuard]
+          }
+        ]
+      },
+      {
+        // The signed-in employee's own workspace. Open to every role: the API behind it
+        // resolves the employee from the token, so each user only ever sees their own
+        // assets, requests and reports.
+        path: 'portal',
+        loadComponent: () => import('./home/pages/EmployeePortal/employee-portal').then((c) => c.EmployeePortal),
+        canActivate: [authGuard],
+        children: [
+          {
+            path: '',
+            redirectTo: 'dashboard',
+            pathMatch: 'full'
+          },
+          {
+            path: 'dashboard',
+            loadComponent: () => import('./home/pages/EmployeePortal/my-dashboard/my-dashboard').then((c) => c.MyDashboard),
+            canActivate: [authGuard]
+          },
+          {
+            path: 'my-assets',
+            loadComponent: () => import('./home/pages/EmployeePortal/my-assets/my-assets').then((c) => c.MyAssets),
+            canActivate: [authGuard]
+          },
+          {
+            path: 'request-equipment',
+            loadComponent: () =>
+              import('./home/pages/EmployeePortal/request-equipment/request-equipment').then((c) => c.RequestEquipment),
+            canActivate: [authGuard]
+          },
+          {
+            path: 'report-issue',
+            loadComponent: () => import('./home/pages/EmployeePortal/report-issue/report-issue').then((c) => c.ReportIssue),
+            canActivate: [authGuard]
+          },
+          {
+            path: 'my-history',
+            loadComponent: () => import('./home/pages/EmployeePortal/my-history/my-history').then((c) => c.MyHistory),
+            canActivate: [authGuard]
+          },
+          {
+            path: 'my-reports',
+            loadComponent: () => import('./home/pages/EmployeePortal/my-reports/my-reports').then((c) => c.MyReports),
             canActivate: [authGuard]
           }
         ]

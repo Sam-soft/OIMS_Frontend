@@ -18,6 +18,22 @@ export class DetailedAssetDetail implements OnInit {
   subCategories: DetailedCategory[] = [];
   history: DetailedAssetHistory[] = [];
   statuses: AssetStatus[] = [];
+
+  /**
+   * The configured statuses, plus whatever this asset currently has.
+   *
+   * Statuses the system sets itself - Assigned, Available, Under Maintenance - are not
+   * rows in the status list, so without this the dropdown had no option matching the
+   * asset and showed "-- select --", ready to blank the status on the next save.
+   */
+  get statusOptions(): string[] {
+    const names = this.statuses.map((status) => status.StatusName).filter((name): name is string => !!name);
+    const current = (this.model?.Status || '').toString().trim();
+    if (current && !names.some((name) => name.toLowerCase() === current.toLowerCase())) {
+      return [current, ...names];
+    }
+    return names;
+  }
   customFieldRows: Array<{ key: string; type: string; value: any }> = [];
   customValuesRaw = '';
   customValuesError = '';
@@ -161,12 +177,24 @@ export class DetailedAssetDetail implements OnInit {
   submit(form: NgForm) {
     if (!form.valid || !this.id || !this.model) {
       form.form.markAllAsTouched();
+      this.notify.error('Please fill in the required fields marked with * before saving.');
       return;
     }
     if (!this.applyCustomValues()) {
       return;
     }
-    this.crud.updateDetailedAsset(this.id, this.model).subscribe({ next: () => { this.notify.success('Saved'); this.load(); }, error: () => this.notify.error('Unable to save detailed asset.') });
+    // Clearing an optional field leaves an empty string behind. Send null instead: the
+    // dates would fail validation, and a blank serial number or tag would clash with the
+    // next asset saved without one, since both are unique.
+    this.model.PurchaseDate = this.model.PurchaseDate?.trim() || null;
+    this.model.WarrantyEnd = this.model.WarrantyEnd?.trim() || null;
+    this.model.SerialNo = this.model.SerialNo?.trim() || null;
+    this.model.AssetTag = this.model.AssetTag?.trim() || null;
+    this.crud.updateDetailedAsset(this.id, this.model).subscribe({
+      next: () => { this.notify.success('Saved'); this.load(); },
+      // The API explains a rejected save - a tag or serial already in use, for instance.
+      error: (error) => this.notify.error(error?.error?.detail || 'Unable to save detailed asset.')
+    });
   }
 
   controlName(key: string): string {

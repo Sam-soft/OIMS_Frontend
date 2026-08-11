@@ -1,0 +1,213 @@
+<div class="card">
+  <div class="card-header">
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mt-3">
+      <div>
+        <h5 class="mb-1">Employee Submissions</h5>
+        <p class="text-muted mb-0">Faults reported by staff and their requests for new equipment.</p>
+      </div>
+      <div class="d-flex align-items-center gap-2 flex-wrap">
+        <span class="count-badge">{{ openIssueCount }} open issue(s)</span>
+        <span class="count-badge">{{ openRequestCount }} open request(s)</span>
+        <button class="btn btn-sm btn-outline-secondary" type="button" (click)="loadAll()">Refresh</button>
+      </div>
+    </div>
+
+    <ul class="nav nav-tabs mt-3">
+      <li class="nav-item">
+        <button class="nav-link" type="button" [class.active]="activeTab === 'issues'" (click)="setTab('issues')">
+          Reported Assets
+          <span class="badge bg-danger ms-1" *ngIf="openIssueCount">{{ openIssueCount }}</span>
+        </button>
+      </li>
+      <li class="nav-item">
+        <button class="nav-link" type="button" [class.active]="activeTab === 'requests'" (click)="setTab('requests')">
+          Asset Requests
+          <span class="badge bg-primary ms-1" *ngIf="openRequestCount">{{ openRequestCount }}</span>
+        </button>
+      </li>
+    </ul>
+
+    <div class="filter-toolbar mt-3">
+      <div class="row g-2 align-items-end">
+        <div class="col-12 col-sm-7 col-lg-5">
+          <label class="filter-label" for="submissionSearch">Search</label>
+          <div class="input-group input-group-sm filter-search">
+            <span class="input-group-text"><i class="feather icon-search"></i></span>
+            <input id="submissionSearch" class="form-control" placeholder="Employee, asset, reference or reason"
+              [(ngModel)]="issueSearch" *ngIf="activeTab === 'issues'" />
+            <input id="submissionSearchRequests" class="form-control" placeholder="Employee, item, reference or status"
+              [(ngModel)]="requestSearch" *ngIf="activeTab === 'requests'" />
+          </div>
+        </div>
+        <div class="col-12 col-sm-5 col-lg-4">
+          <label class="filter-label" for="submissionScope">Scope</label>
+          <div class="filter-switch form-check form-switch mb-0">
+            <input id="submissionScope" class="form-check-input" type="checkbox" role="switch" [(ngModel)]="showResolved" />
+            <label class="form-check-label ms-2 small" for="submissionScope">
+              {{ showResolved ? 'Including handled' : 'Needs action only' }}
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card-body">
+    <div *ngIf="isLoading" class="text-center py-4">Loading employee submissions...</div>
+
+    <!-- Reported assets -->
+    <div *ngIf="!isLoading && activeTab === 'issues'">
+      <div *ngIf="!filteredIssues.length" class="text-center py-4 text-muted">
+        {{ showResolved ? 'No employee has reported a fault yet.' : 'Nothing is waiting on you. Switch the scope to see handled issues.' }}
+      </div>
+
+      <div class="table-responsive" *ngIf="filteredIssues.length">
+        <table class="table table-striped table-hover align-middle">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Reference</th>
+              <th>Reported By</th>
+              <th>Asset</th>
+              <th>Reason</th>
+              <th>Reported On</th>
+              <th>Status</th>
+              <th>Resolution</th>
+              <th class="text-end">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            <ng-container *ngFor="let issue of filteredIssues; let i = index">
+              <tr>
+                <td>{{ i + 1 }}</td>
+                <td class="text-nowrap">{{ issue.Reference || '—' }}</td>
+                <td>
+                  {{ issue.ReportedByName || '—' }}
+                  <div class="text-muted small">
+                    {{ employeeDetail(issue.ReportedByEmployeeId)?.Department || 'Department not set' }}
+                  </div>
+                </td>
+                <td>
+                  <div class="fw-semibold">{{ issue.asset?.AssetTag || 'No tag' }}</div>
+                  <div>{{ issue.asset?.Name || 'Asset #' + issue.DetailedAssetId }}</div>
+                  <div class="text-muted small">
+                    {{ issue.asset?.MakeModel || '—' }}<span *ngIf="issue.asset?.SerialNo"> · SN {{ issue.asset?.SerialNo }}</span>
+                  </div>
+                </td>
+                <td class="reason-cell">{{ issue.Notes || '—' }}</td>
+                <td class="text-nowrap">{{ formatDate(issue.CreatedAt) }}</td>
+                <td><span class="badge" [ngClass]="badgeClass(issue.Status)">{{ issue.Status || 'open' }}</span></td>
+                <td>
+                  <div *ngIf="issue.ResolvedByName; else notResolved">
+                    <div class="small">{{ issue.Resolution || 'Resolved' }}</div>
+                    <div class="text-muted small">
+                      by {{ issue.ResolvedByName }} · {{ formatDate(issue.CompletedAt) }}
+                    </div>
+                    <div class="text-muted small" *ngIf="issue.RepairCost != null">Cost: {{ issue.RepairCost }}</div>
+                  </div>
+                  <ng-template #notResolved><span class="text-muted small">Not resolved yet</span></ng-template>
+                </td>
+                <td class="text-end text-nowrap">
+                  <button class="btn btn-sm btn-outline-secondary me-1" type="button" (click)="startIssue(issue)"
+                    *ngIf="isIssueOpen(issue) && (issue.Status || 'open').toLowerCase() !== 'in progress'"
+                    title="Collect the asset from the employee and put it into maintenance">
+                    Take Asset
+                  </button>
+                  <button class="btn btn-sm btn-outline-success" type="button" (click)="openResolve(issue)"
+                    *ngIf="isIssueOpen(issue)">
+                    Resolve
+                  </button>
+                  <span class="text-muted small" *ngIf="!isIssueOpen(issue)">Handled</span>
+                </td>
+              </tr>
+
+              <!-- Inline resolve form for the issue being closed off. -->
+              <tr *ngIf="resolvingId === issue.WorkOrderId" class="resolve-row">
+                <td colspan="9">
+                  <div class="row g-2 align-items-end">
+                    <div class="col-md-7">
+                      <label class="form-label small mb-1" [attr.for]="'resolution-' + issue.WorkOrderId">
+                        What was done? <span class="text-danger">*</span>
+                      </label>
+                      <input [id]="'resolution-' + issue.WorkOrderId" class="form-control form-control-sm"
+                        placeholder="e.g. Screen cable replaced and unit tested" [(ngModel)]="resolutionNote" />
+                    </div>
+                    <div class="col-md-2">
+                      <label class="form-label small mb-1" [attr.for]="'cost-' + issue.WorkOrderId">Repair cost</label>
+                      <input [id]="'cost-' + issue.WorkOrderId" type="number" min="0" class="form-control form-control-sm"
+                        [(ngModel)]="repairCost" />
+                    </div>
+                    <div class="col-md-3 d-flex gap-2">
+                      <button class="btn btn-sm btn-success" type="button" (click)="confirmResolve(issue)">Mark resolved</button>
+                      <button class="btn btn-sm btn-outline-secondary" type="button" (click)="cancelResolve()">Cancel</button>
+                    </div>
+                    <div class="col-12">
+                      <small class="text-muted">
+                        Your name and the current date and time are recorded against the resolution. The asset is
+                        handed back to {{ issue.ReportedByName || 'the employee it was taken from' }} as Assigned, or
+                        becomes Available if it was not assigned to anyone when it came in.
+                      </small>
+                    </div>
+                  </div>
+                </td>
+              </tr>
+            </ng-container>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Asset requests -->
+    <div *ngIf="!isLoading && activeTab === 'requests'">
+      <div *ngIf="!filteredRequests.length" class="text-center py-4 text-muted">
+        {{ showResolved ? 'No employee has requested equipment yet.' : 'Nothing is waiting on you. Switch the scope to see handled requests.' }}
+      </div>
+
+      <div class="table-responsive" *ngIf="filteredRequests.length">
+        <table class="table table-striped table-hover align-middle">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Reference</th>
+              <th>Requested By</th>
+              <th>Item</th>
+              <th>Qty</th>
+              <th>Reason</th>
+              <th>Raised On</th>
+              <th>Status</th>
+              <th class="text-end">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let request of filteredRequests; let i = index">
+              <td>{{ i + 1 }}</td>
+              <td class="text-nowrap">{{ request.Reference || '—' }}</td>
+              <td>
+                {{ request.RequestedByName || '—' }}
+                <div class="text-muted small">
+                  {{ employeeDetail(request.RequestedByEmployeeId)?.Department || 'Department not set' }}
+                </div>
+              </td>
+              <td>{{ request.Item }}</td>
+              <td>{{ request.Quantity }}</td>
+              <td class="reason-cell">{{ request.Justification || '—' }}</td>
+              <td class="text-nowrap">{{ formatDate(request.CreatedAt) }}</td>
+              <td><span class="badge" [ngClass]="badgeClass(request.Status)">{{ request.Status || 'Pending' }}</span></td>
+              <td class="text-end text-nowrap">
+                <ng-container *ngIf="isRequestOpen(request)">
+                  <button class="btn btn-sm btn-outline-success me-1" type="button"
+                    (click)="setRequestStatus(request, 'Approved')">Approve</button>
+                  <button class="btn btn-sm btn-outline-primary me-1" type="button"
+                    (click)="setRequestStatus(request, 'Received')">Received</button>
+                  <button class="btn btn-sm btn-outline-danger" type="button"
+                    (click)="setRequestStatus(request, 'Rejected')">Reject</button>
+                </ng-container>
+                <span class="text-muted small" *ngIf="!isRequestOpen(request)">Handled</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>

@@ -178,3 +178,27 @@ background: rgba(13, 110, 253, 0.08);
   font-size: 0.85rem;
   line-height: 1.4;
 }
+/*
+ * Narrow screens: the tab strip and the asset table scroll sideways instead of being
+ * squashed into unreadable columns with the row actions stacked on top of each other.
+ */
+@media (max-width: 767.98px) {
+  .card-header .nav-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .card-header .nav-tabs .nav-link {
+    white-space: nowrap;
+  }
+
+  .card-header > .d-flex .btn,
+  .filter-toolbar .btn {
+    flex: 1 1 auto;
+  }
+}
+
+/* The details popover would be clipped by the table's own scroll container. */
+.table-responsive {
+  overflow-y: visible;
+}

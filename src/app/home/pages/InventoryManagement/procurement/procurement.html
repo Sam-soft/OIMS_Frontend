@@ -15,6 +15,7 @@
         <tr>
           <th>#</th>
           <th>Request</th>
+          <th>Requested By</th>
           <th>Category</th>
           <th>Subcategory</th>
           <th>Specification</th>
@@ -27,9 +28,16 @@
         <tr *ngFor="let request of pagedRequests; let i = index">
           <td>{{ (page - 1) * pageSize + i + 1 }}</td>
           <td>{{ request.Reference }}</td>
+          <td>
+            {{ request.RequestedByName || 'Procurement team' }}
+            <span *ngIf="!request.RequestedByEmployeeId" class="badge bg-secondary ms-1">Internal</span>
+          </td>
           <td>{{ getCategoryName(request.CategoryId) }}</td>
           <td>{{ getSubcategoryName(request.SubCategoryId) }}</td>
-          <td>{{ request.Item }}</td>
+          <td>
+            {{ request.Item }}
+            <div class="text-muted small" *ngIf="request.Justification">{{ request.Justification }}</div>
+          </td>
           <td>{{ request.Quantity }}</td>
           <td>{{ request.Status }}</td>
           <td>
@@ -77,19 +85,41 @@
         </div>
 
         <div class="mb-2">
-          <label class="form-label">Specification</label>
-          <input class="form-control" name="Item" [(ngModel)]="model.Item" required />
+          <label class="form-label">Specification <span class="text-danger">*</span></label>
+          <input class="form-control" name="Item" #itemModel="ngModel" [(ngModel)]="model.Item" required
+            [ngClass]="{'is-invalid': itemModel.invalid && itemModel.touched}" />
+          <div class="invalid-feedback" *ngIf="itemModel.invalid && itemModel.touched">
+            Specification is required.
+          </div>
         </div>
         <div class="mb-2">
-          <label class="form-label">Quantity</label>
-          <input type="number" min="1" class="form-control" name="Quantity" [(ngModel)]="model.Quantity" required />
+          <label class="form-label">Quantity <span class="text-danger">*</span></label>
+          <input type="number" min="1" class="form-control" name="Quantity" #quantityModel="ngModel"
+            [(ngModel)]="model.Quantity" required
+            [ngClass]="{'is-invalid': quantityModel.invalid && quantityModel.touched}" />
+          <div class="invalid-feedback" *ngIf="quantityModel.invalid && quantityModel.touched">
+            Enter a quantity of at least 1.
+          </div>
         </div>
+
+        <!-- Present when an employee raised the request from their own workspace. -->
+        <div class="mb-2" *ngIf="model.RequestedByName">
+          <label class="form-label">Requested By</label>
+          <input class="form-control" name="RequestedByName" [ngModel]="model.RequestedByName" readonly disabled />
+        </div>
+        <div class="mb-2">
+          <label class="form-label">Justification</label>
+          <textarea class="form-control" rows="2" name="Justification" [(ngModel)]="model.Justification"
+            placeholder="Why this equipment is needed."></textarea>
+        </div>
+
         <div class="mb-2">
           <label class="form-label">Status</label>
           <select class="form-select" name="Status" [(ngModel)]="model.Status">
             <option>Pending</option>
             <option>Approved</option>
             <option>Received</option>
+            <option>Rejected</option>
           </select>
         </div>
       </form>
