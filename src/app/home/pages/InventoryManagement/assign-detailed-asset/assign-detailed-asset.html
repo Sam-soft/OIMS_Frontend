@@ -105,7 +105,7 @@
   <div class="modal-body">
     <form #assignForm="ngForm" (ngSubmit)="submitAssignment(assignForm, modal)" class="row g-3">
       <div class="col-12">
-        <div class="bg-light border rounded p-3">
+        <div class="border rounded p-3">
           <div class="fw-semibold">{{ selectedAsset?.AssetTag }} - {{ selectedAsset?.Name }}</div>
           <div>{{ selectedAsset?.MakeModel }}</div>
           <div>Status: {{ selectedAsset?.Status || '—' }}</div>

@@ -1,0 +1,42 @@
+<div class="pending-alert" *ngIf="visible" role="status" aria-live="polite">
+  <div class="pending-alert__head">
+    <div class="pending-alert__title">
+      <i class="feather icon-bell"></i>
+      Waiting on you
+      <span class="pending-alert__count">{{ total }}</span>
+    </div>
+    <button type="button" class="pending-alert__close" aria-label="Dismiss" (click)="dismiss()">
+      <i class="feather icon-x"></i>
+    </button>
+  </div>
+
+  <div class="pending-alert__body">
+    <button type="button" class="pending-alert__row" *ngIf="openIssues.length" (click)="handle('issues')">
+      <span class="pending-alert__dot pending-alert__dot--danger"></span>
+      <span class="pending-alert__row-text">
+        <strong>{{ openIssues.length }} reported asset issue(s)</strong>
+        <small>{{ openIssues[0].ReportedByName }}<span *ngIf="openIssues.length > 1"> and others</span> are waiting on a fix</small>
+      </span>
+      <i class="feather icon-chevron-right"></i>
+    </button>
+
+    <button type="button" class="pending-alert__row" *ngIf="openRequests.length" (click)="handle('requests')">
+      <span class="pending-alert__dot pending-alert__dot--primary"></span>
+      <span class="pending-alert__row-text">
+        <strong>{{ openRequests.length }} equipment request(s)</strong>
+        <small>{{ openRequests[0].RequestedByName }}<span *ngIf="openRequests.length > 1"> and others</span> need an answer</small>
+      </span>
+      <i class="feather icon-chevron-right"></i>
+    </button>
+  </div>
+
+  <div class="pending-alert__foot">
+    <button class="btn btn-sm btn-primary" type="button" (click)="handle(openIssues.length ? 'issues' : 'requests')">
+      Handle now
+    </button>
+    <button class="btn btn-sm btn-link" type="button" (click)="dismiss()"
+      [title]="'Hide for ' + snoozeHours + ' hours. Turn it off for good under Notifications.'">
+      Later
+    </button>
+  </div>
+</div>

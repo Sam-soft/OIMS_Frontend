@@ -5,6 +5,7 @@ import { NgbModal, NgbModalRef } from '@ng-bootstrap/ng-bootstrap';
 import { SharedModule } from 'src/app/theme/shared/shared.module';
 import { AuthService } from 'src/app/services/auth.service';
 import { DetailedAsset, EmployeeDetail, OimsCrudService } from 'src/app/services/oims-crud.service';
+import { isMaintenanceStatus, isSoldStatus } from 'src/app/shared/asset-status.util';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import {
@@ -162,16 +163,13 @@ export class AssignDetailedAsset implements OnInit {
     return this.assignments.some((assignment) => assignment.DetailedAssetId === asset.DetailedAssetId && (assignment.IsReturned === 0 || assignment.IsReturned === false || assignment.IsReturned == null));
   }
 
+  /** Damaged, in for repair, or under maintenance - matched the same way as the API. */
   isUnderMaintenance(asset: DetailedAsset): boolean {
-    if (!asset || !asset.Status) return false;
-    const s = (asset.Status || '').toString().trim().toLowerCase();
-    return s === 'damaged' || s === 'damage' || s === 'maintenance';
+    return isMaintenanceStatus(asset?.Status);
   }
 
   isSold(asset: DetailedAsset): boolean {
-    if (!asset || !asset.Status) return false;
-    const s = (asset.Status || '').toString().trim().toLowerCase();
-    return s === 'sold' || s === 'sold out' || s === 'sold-out';
+    return isSoldStatus(asset?.Status);
   }
 
   isBlockedForAssignment(asset: DetailedAsset): boolean {

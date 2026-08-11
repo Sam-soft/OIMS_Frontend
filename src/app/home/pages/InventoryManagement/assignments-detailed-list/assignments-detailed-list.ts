@@ -3,6 +3,7 @@ import { NotificationService } from 'src/app/services/notification.service';
 import { AuthService } from 'src/app/services/auth.service';
 import { SharedModule } from 'src/app/theme/shared/shared.module';
 import { OimsCrudService, DetailedAsset, DetailedCategory, EmployeeDetail } from 'src/app/services/oims-crud.service';
+import { isMaintenanceStatus, isSoldStatus } from 'src/app/shared/asset-status.util';
 
 @Component({
   selector: 'app-assignments-detailed-list',
@@ -112,14 +113,13 @@ export class AssignmentsDetailedList implements OnInit {
     return this.assignments.some((assignment) => assignment.DetailedAssetId === asset.DetailedAssetId && (assignment.IsReturned === 0 || assignment.IsReturned === false || assignment.IsReturned == null));
   }
 
+  /** Damaged, in for repair, or under maintenance - matched the same way as the API. */
   isUnderMaintenance(asset: DetailedAsset): boolean {
-    const status = (asset.Status || '').toLowerCase();
-    return ['damaged', 'damage', 'maintenance'].includes(status);
+    return isMaintenanceStatus(asset?.Status);
   }
 
   isSold(asset: DetailedAsset): boolean {
-    const status = (asset.Status || '').toLowerCase();
-    return ['sold', 'sold out', 'sold-out'].includes(status);
+    return isSoldStatus(asset?.Status);
   }
 
   isBlockedForAssignment(asset: DetailedAsset): boolean {

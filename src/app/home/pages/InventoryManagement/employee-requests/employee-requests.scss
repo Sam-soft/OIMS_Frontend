@@ -1,0 +1,18 @@
+/* Free-text columns wrap instead of stretching the table. */
+.reason-cell {
+  max-width: 260px;
+  white-space: normal;
+}
+
+/* The inline row that opens under an issue while it is being closed off. */
+.resolve-row > td {
+  background: color-mix(in srgb, var(--app-accent, #2b8cf0) 6%, transparent);
+}
+
+.card .card-header .nav-tabs .nav-link {
+  color: var(--app-text);
+}
+.card .card-header .nav-tabs .nav-link.active {
+  color: #2b6cb0;
+  font-weight: 600;
+}

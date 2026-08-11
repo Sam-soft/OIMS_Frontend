@@ -49,6 +49,10 @@ export class AddDetailedAsset implements OnInit {
   statuses: AssetStatus[] = [];
   selectedFilterCategoryId: number | null = null;
   selectedFilterSubCategory = '';
+  /** Free-text filter and paging for the existing-assets listing. */
+  assetSearch = '';
+  assetPage = 1;
+  assetPageSize = 10;
   activeTab: 'addasset' | 'showAsset' | 'assignasset' | 'returnasset' | 'assethistory' | 'assignmulti' | 'returnmulti' | 'import' = 'addasset';
   selectedAssetId?: number | null = null;
   customFields: Array<{ key: string; type: string; required?: boolean }> = [];
@@ -76,6 +80,7 @@ export class AddDetailedAsset implements OnInit {
   }
 
   get filteredAssets(): DetailedAsset[] {
+    const query = this.assetSearch.trim().toLowerCase();
     return this.assets.filter((asset) => {
       if (this.isAssetCategoryHidden(asset)) {
         return false;
@@ -86,8 +91,62 @@ export class AddDetailedAsset implements OnInit {
       if (this.selectedFilterSubCategory.trim() && (asset.SubCategory || '').trim() !== this.selectedFilterSubCategory.trim()) {
         return false;
       }
-      return true;
+      if (!query) {
+        return true;
+      }
+      return [
+        asset.Name,
+        asset.AssetTag,
+        asset.SerialNo,
+        asset.MakeModel,
+        asset.SubCategory,
+        asset.Status,
+        this.getCategoryName(asset.DetailedCategoryId)
+      ]
+        .map((value) => String(value ?? '').toLowerCase())
+        .some((value) => value.includes(query));
     });
+  }
+
+  /** The rows on the current page, with the page clamped when filters shrink the list. */
+  get pagedAssets(): DetailedAsset[] {
+    const assets = this.filteredAssets;
+    const pages = Math.max(1, Math.ceil(assets.length / this.assetPageSize));
+    if (this.assetPage > pages) {
+      this.assetPage = pages;
+    }
+    const start = (this.assetPage - 1) * this.assetPageSize;
+    return assets.slice(start, start + this.assetPageSize);
+  }
+
+  assetTotalPages(): number {
+    return Math.max(1, Math.ceil(this.filteredAssets.length / this.assetPageSize));
+  }
+
+  /** Page numbers to offer, windowed so a long list does not print hundreds of links. */
+  get assetPageNumbers(): number[] {
+    const total = this.assetTotalPages();
+    const window = 5;
+    let first = Math.max(1, this.assetPage - Math.floor(window / 2));
+    const last = Math.min(total, first + window - 1);
+    first = Math.max(1, last - window + 1);
+    return Array.from({ length: last - first + 1 }, (_, index) => first + index);
+  }
+
+  onAssetListChange(): void {
+    this.assetPage = 1;
+  }
+
+  assetPrevPage(): void {
+    this.assetPage = Math.max(1, this.assetPage - 1);
+  }
+
+  assetNextPage(): void {
+    this.assetPage = Math.min(this.assetTotalPages(), this.assetPage + 1);
+  }
+
+  assetGotoPage(page: number): void {
+    this.assetPage = page;
   }
 
   private isCategoryHidden(category?: DetailedCategory | null): boolean {
@@ -175,18 +234,71 @@ export class AddDetailedAsset implements OnInit {
     });
   }
 
+  /** Required controls of the add form, and the label each one carries on screen. */
+  private static readonly REQUIRED_FIELD_LABELS: Record<string, string> = {
+    DetailedCategoryId: 'Category',
+    SubCategory: 'Sub Category',
+    Name: 'Brand Name',
+    Status: 'Status'
+  };
+
+  /** Shown only after Save is pressed, and only while something is still missing. */
+  showValidationSummary(form: NgForm): boolean {
+    return form.submitted && form.invalid === true;
+  }
+
+  /** The required fields still left empty, named as their labels read on screen. */
+  missingRequiredLabels(form: NgForm): string[] {
+    return Object.entries(AddDetailedAsset.REQUIRED_FIELD_LABELS)
+      .filter(([control]) => form.form.get(control)?.invalid)
+      .map(([, label]) => label);
+  }
+
+  /** The reason the API gave for refusing a save, falling back to a plain message. */
+  private saveErrorMessage(error: any): string {
+    const detail = error?.error?.detail;
+    if (typeof detail === 'string' && detail.trim()) {
+      return detail;
+    }
+    return 'Unable to save detailed asset.';
+  }
+
+  /** Reloads the listing after a bulk import so the new rows are visible straight away. */
+  onAssetsImported(): void {
+    this.loadData();
+  }
+
   submit(form: NgForm) {
     if (!form.valid) {
       form.form.markAllAsTouched();
+      const missing = this.missingRequiredLabels(form);
+      this.notify.error(
+        missing.length
+          ? `Please fill in the required field(s): ${missing.join(', ')}.`
+          : 'Please correct the highlighted fields before saving.'
+      );
       return;
     }
     this.ensureAssetTag();
+    // Purchase date, warranty end and serial number are all optional. An untouched input
+    // holds an empty string, and the API must receive null instead: the dates would fail
+    // validation, and a blank serial number would clash with the next asset saved
+    // without one, since serial numbers are unique.
+    this.model.PurchaseDate = this.model.PurchaseDate?.trim() || null;
+    this.model.WarrantyEnd = this.model.WarrantyEnd?.trim() || null;
+    this.model.SerialNo = this.model.SerialNo?.trim() || null;
+    this.model.AssetTag = this.model.AssetTag?.trim() || null;
     // attach custom values: if structured customFields exist, serialize `customValues`.
     // If no structured fields are present, preserve the raw JSON the user may have entered in `model.CustomValues`.
     if (this.customFields && this.customFields.length) {
       try { this.model.CustomValues = JSON.stringify(this.customValues || {}); } catch { this.model.CustomValues = null as any; }
     }
-      this.crud.createDetailedAsset(this.model).subscribe({ next: () => { this.loadData(); this.notify.success('Saved'); form.resetForm(); this.customValues = {}; }, error: () => this.notify.error('Unable to save detailed asset.') });
+      this.crud.createDetailedAsset(this.model).subscribe({
+        next: () => { this.loadData(); this.notify.success('Saved'); form.resetForm(); this.customValues = {}; },
+        // The API explains a rejected save - a tag or serial number already in use, for
+        // instance - so show that rather than a generic failure.
+        error: (error) => this.notify.error(this.saveErrorMessage(error))
+      });
   }
 
   getCategoryName(id?: number | null): string {
@@ -230,18 +342,21 @@ export class AddDetailedAsset implements OnInit {
   }
 
   get hasAssetFilters(): boolean {
-    return this.selectedFilterCategoryId != null || !!this.selectedFilterSubCategory.trim();
+    return this.selectedFilterCategoryId != null || !!this.selectedFilterSubCategory.trim() || !!this.assetSearch.trim();
   }
 
   resetAssetFilters(): void {
     this.selectedFilterCategoryId = null;
     this.selectedFilterSubCategory = '';
+    this.assetSearch = '';
     this.assetFilterSubCategories = [];
+    this.assetPage = 1;
   }
 
   onAssetFilterCategoryChange(categoryId: number | null): void {
     this.selectedFilterCategoryId = categoryId;
     this.selectedFilterSubCategory = '';
+    this.assetPage = 1;
     if (!categoryId) {
       this.assetFilterSubCategories = [];
       return;

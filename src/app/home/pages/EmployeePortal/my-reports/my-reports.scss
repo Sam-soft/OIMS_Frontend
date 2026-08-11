@@ -1,0 +1,10 @@
+/* One card per downloadable report. */
+.report-tile {
+  padding: 16px;
+  border-radius: 10px;
+  border: 1px solid #e6edf7;
+  background: var(--app-bg);
+}
+.report-tile .btn {
+  min-width: 84px;
+}
