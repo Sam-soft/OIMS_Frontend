@@ -1,24 +1,34 @@
-import { ChangeDetectorRef, Component, HostListener, OnInit, ViewChild } from '@angular/core';
+import { ChangeDetectorRef, Component, HostListener, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { SharedModule } from 'src/app/theme/shared/shared.module';
 import { ApexOptions, ChartComponent, NgApexchartsModule } from 'ng-apexcharts';
 import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { OimsCrudService } from 'src/app/services/oims-crud.service';
 import { RouterModule } from '@angular/router';
+import { PendingActionsAlert } from './pending-actions-alert/pending-actions-alert';
 
 @Component({
   selector: 'app-dash-analytics',
-  imports: [SharedModule, NgApexchartsModule, RouterModule],
+  imports: [SharedModule, NgApexchartsModule, RouterModule, PendingActionsAlert],
   templateUrl: './dash-analytics.component.html',
   styleUrls: ['./dash-analytics.component.scss']
 })
-export class DashAnalyticsComponent implements OnInit {
+export class DashAnalyticsComponent implements OnInit, OnDestroy {
   @ViewChild('inventoryTrendChart') inventoryTrendChart?: ChartComponent;
   @ViewChild('assetHealthChart') assetHealthChart?: ChartComponent;
 
   data: any;
   chartOptions: Partial<ApexOptions> = {
-    chart: { height: 260, type: 'line', toolbar: { show: false } },
+    chart: {
+      height: 260,
+      type: 'line',
+      toolbar: { show: false },
+      // Draw once on load, then update without re-animating: an animated redraw fires on
+      // every resize step, which reads as the chart flickering rather than settling.
+      animations: { enabled: true, dynamicAnimation: { enabled: false } },
+      redrawOnWindowResize: true,
+      redrawOnParentResize: true
+    },
     dataLabels: { enabled: false },
     stroke: { width: 3, curve: 'smooth' },
     series: [{ name: 'Assets Added', data: [] }],
@@ -42,15 +52,24 @@ export class DashAnalyticsComponent implements OnInit {
   };
 
   statusChartOptions: Partial<ApexOptions> = {
-    chart: { type: 'donut', height: 220 },
-    dataLabels: { enabled: false },
-    labels: ['Operational', 'Maintenance', 'Needs Review'],
-    series: [0, 0, 0],
+    chart: {
+      type: 'donut',
+      height: 220,
+      animations: { enabled: true, dynamicAnimation: { enabled: false } },
+      redrawOnWindowResize: true,
+      redrawOnParentResize: true
+    },
+    dataLabels: { enabled: true },
+    labels: ['In use', 'Available', 'Maintenance', 'Needs review'],
+    series: [0, 0, 0, 0],
     legend: { position: 'bottom' },
-    colors: ['#2563eb', '#f59e0b', '#ef4444'],
-    plotOptions: { pie: { donut: { size: '72%' } } },
+    colors: ['#2563eb', '#16a34a', '#f59e0b', '#ef4444'],
+    plotOptions: { pie: { donut: { size: '68%' } } },
     tooltip: { theme: 'light' }
   };
+
+  /** True while the health donut has nothing to draw, so the card can say so. */
+  hasAssetHealthData = false;
 
   summaryCards: Array<{ title: string; value: string; trend: string; icon: string; accent: string }> = [];
   renewals: Array<{ name: string; owner: string; due: string; severity: string }> = [];
@@ -60,12 +79,19 @@ export class DashAnalyticsComponent implements OnInit {
   heatmap: Array<{ department: string; count: number }> = [];
   lastUpdated = '';
   isLoading = true;
-  showCharts = true;
+  /** Pending debounced reflow, so a burst of resize events only redraws once. */
+  private reflowTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(private readonly crud: OimsCrudService, private readonly cdr: ChangeDetectorRef) { }
 
   ngOnInit(): void {
     this.loadDashboardData();
+  }
+
+  ngOnDestroy(): void {
+    if (this.reflowTimer !== null) {
+      clearTimeout(this.reflowTimer);
+    }
   }
 
   loadDashboardData(): void {
@@ -78,7 +104,6 @@ export class DashAnalyticsComponent implements OnInit {
       // assignments: this.crud.getAssetAssignments(),
       assignments: this.crud.getDetailedAssignments().pipe(catchError(() => of([]))),
       employees: this.crud.getEmployees().pipe(catchError(() => of([]))),
-      components: this.crud.getDetailedAssets().pipe(catchError(() => of([]))),
       procurements: this.crud.getProcurements().pipe(catchError(() => of([]))),
       licenses: this.crud.getLicenses().pipe(catchError(() => of([])))
     }).subscribe({
@@ -88,45 +113,59 @@ export class DashAnalyticsComponent implements OnInit {
         const detailedAssets = data.detailedAssets || [];
         const assignments = data.assignments || [];
         const employees = data.employees || [];
-        const components = data.components || [];
         const procurements = data.procurements || [];
         const licenses = data.licenses || [];
         
-        const assignedAssets = assignments.filter((assignment: any) => assignment.IsReturned == false);
-        const availableAssets = detailedAssets.length - assignedAssets.length;
-        const maintenanceAssets = detailedAssets.filter((detailedAssets: any) => /maintenance|damaged|repair|warning/i.test(String(detailedAssets.Status || '')));
-        const reviewAssets = detailedAssets.filter((detailedAssets: any) => /review|needs|pending/i.test(String(detailedAssets.Status || '')));
+        // An asset is in use when it has an assignment that has not been returned.
+        const openAssignments = assignments.filter((assignment: any) => !Number(assignment.IsReturned));
+        const assetsInUse = new Set<number>(openAssignments.map((assignment: any) => Number(assignment.DetailedAssetId)));
+        const maintenanceAssets = detailedAssets.filter((asset: any) => /maintenance|damaged|repair|warning/i.test(String(asset.Status || '')));
+        const reviewAssets = detailedAssets.filter(
+          (asset: any) => !maintenanceAssets.includes(asset) && /review|needs|pending/i.test(String(asset.Status || ''))
+        );
+        // Counted off the asset list rather than by subtracting assignment rows, which
+        // could once report a negative total when an asset carried several of them.
+        const inUseAssets = detailedAssets.filter(
+          (asset: any) =>
+            assetsInUse.has(Number(asset.DetailedAssetId)) && !maintenanceAssets.includes(asset) && !reviewAssets.includes(asset)
+        );
+        const availableAssets = detailedAssets.filter(
+          (asset: any) =>
+            !assetsInUse.has(Number(asset.DetailedAssetId)) && !maintenanceAssets.includes(asset) && !reviewAssets.includes(asset)
+        );
+        const pendingProcurements = procurements.filter(
+          (item: any) => !['completed', 'received', 'rejected', 'cancelled', 'delivered'].includes(String(item.Status || '').toLowerCase())
+        );
 
-        const operationalAssets = detailedAssets.filter((detailedAssets: any) => !maintenanceAssets.includes(detailedAssets) && !reviewAssets.includes(detailedAssets));
-        const inventoryAssets = [...detailedAssets];
- 
         this.summaryCards = [
-          { title: 'Total Assets', value: String(detailedAssets.length), trend: `${availableAssets} available now`, icon: 'icon-box', accent: 'bg-primary' },
-          { title: 'Assigned', value: String(assignedAssets.length), trend: `${assignments.length} assignment records`, icon: 'icon-user', accent: 'bg-success' },
+          { title: 'Total Assets', value: String(detailedAssets.length), trend: `${availableAssets.length} available now`, icon: 'icon-box', accent: 'bg-primary' },
+          { title: 'Assets In Use', value: String(inUseAssets.length), trend: `${openAssignments.length}  assigned assignment(s)`, icon: 'icon-user', accent: 'bg-success' },
           { title: 'Maintenance', value: String(maintenanceAssets.length), trend: `${reviewAssets.length} need review`, icon: 'icon-tool', accent: 'bg-warning' },
-          { title: 'Procurement', value: String(procurements.length), trend: `${procurements.filter((item: any) => String(item.Status || '').toLowerCase() === 'pending').length} pending`, icon: 'icon-shopping-cart', accent: 'bg-danger' }
+          { title: 'Procurement', value: String(procurements.length), trend: `${pendingProcurements.length} awaiting action`, icon: 'icon-shopping-cart', accent: 'bg-danger' }
         ];
-
-
 
         this.chartOptions = {
           ...this.chartOptions,
           xaxis: { categories: this.buildMonthLabels(), axisBorder: { show: true } },
-          series: [{ name: 'Assets Added', data: this.buildMonthSeries(inventoryAssets) }],
+          series: [{ name: 'Assets added', data: this.buildMonthSeries(detailedAssets) }]
         };
 
-        this.statusChartOptions = {
-          ...this.statusChartOptions,
-          series: [Math.max(1, operationalAssets.length), Math.max(1, maintenanceAssets.length), Math.max(1, reviewAssets.length)]
-        };
+        // Real counts only: the donut used to floor every slice at 1, so an empty
+        // category still drew a wedge and the percentages were wrong.
+        const healthSeries = [inUseAssets.length, availableAssets.length, maintenanceAssets.length, reviewAssets.length];
+        this.hasAssetHealthData = healthSeries.some((value) => value > 0);
+        this.statusChartOptions = { ...this.statusChartOptions, series: healthSeries };
 
-        this.lowStockAlerts = components
-          .filter((component: any) => Number(component.Quantity || 0) <= 3)
+        // Warranty cover, in place of the old "low stock" list: detailed assets carry no
+        // quantity, so that list matched every asset and reported "0 left" for each.
+        this.lowStockAlerts = detailedAssets
+          .filter((asset: any) => this.isExpiringSoon(asset.WarrantyEnd))
+          .sort((a: any, b: any) => String(a.WarrantyEnd).localeCompare(String(b.WarrantyEnd)))
           .slice(0, 5)
-          .map((component: any) => ({
-            name: component.Name || 'Unnamed component',
-            quantity: Number(component.Quantity || 0),
-            detail: `Component stock is below the safe threshold`
+          .map((asset: any) => ({
+            name: asset.AssetTag ? `${asset.AssetTag} · ${asset.Name}` : asset.Name || 'Unnamed asset',
+            quantity: this.daysUntil(asset.WarrantyEnd) ?? 0,
+            detail: `Warranty ends ${asset.WarrantyEnd}`
           }));
 
         this.renewals = licenses
@@ -150,7 +189,7 @@ export class DashAnalyticsComponent implements OnInit {
           })),
           ...this.lowStockAlerts.slice(0, 2).map((item: any) => ({
             title: item.name,
-            detail: `${item.quantity} units remaining`,
+            detail: item.detail,
             severity: 'medium'
           })),
           ...licenses.filter((license: any) => this.isExpiringSoon(license.RenewalDate)).slice(0, 2).map((license: any) => ({
@@ -162,14 +201,14 @@ export class DashAnalyticsComponent implements OnInit {
 
         this.activityFeed = [
           { title: 'Asset inventory refreshed', detail: `${detailedAssets.length} assets loaded from the backend.`, time: 'Just now' },
-          { title: 'Assignments synced', detail: `${assignments.length} assignment events available.`, time: 'Updated live' },
-          { title: 'Low-stock review generated', detail: `${this.lowStockAlerts.length} components need attention.`, time: 'Based on current records' }
+          { title: 'Assignments synced', detail: `${openAssignments.length} of ${assignments.length} assignment records are still open.`, time: 'Updated live' },
+          { title: 'Warranty review generated', detail: `${this.lowStockAlerts.length} asset(s) need warranty attention.`, time: 'Based on current records' }
         ];
 
         this.lastUpdated = new Date().toLocaleString();
         this.isLoading = false;
         this.cdr.detectChanges();
-        this.remountCharts();
+        this.reflowCharts();
       },
       error: () => {
         this.summaryCards = [];
@@ -181,7 +220,7 @@ export class DashAnalyticsComponent implements OnInit {
         this.lastUpdated = 'Unable to load data';
         this.isLoading = false;
         this.cdr.detectChanges();
-        this.remountCharts();
+        this.reflowCharts();
       }
 
     });
@@ -190,27 +229,29 @@ export class DashAnalyticsComponent implements OnInit {
 
   }
 
+  /**
+   * Nudges both charts to re-measure their container, once the layout has settled.
+   *
+   * Deliberately does NOT dispatch a window resize event: doing that from inside the
+   * resize handler re-entered this method forever, so every window resize or browser
+   * zoom left the charts redrawing on a loop and the tooltip flickering. Redraws are
+   * unanimated for the same reason - an animated redraw on every resize step reads as a
+   * flicker.
+   */
+  private reflowCharts(): void {
+    if (this.reflowTimer !== null) {
+      clearTimeout(this.reflowTimer);
+    }
+    this.reflowTimer = setTimeout(() => {
+      this.reflowTimer = null;
+      this.inventoryTrendChart?.updateOptions({}, false, false, false);
+      this.assetHealthChart?.updateOptions({}, false, false, false);
+    }, 150);
+  }
+
   @HostListener('window:resize')
   onWindowResize(): void {
     this.reflowCharts();
-  }
-
-  private reflowCharts(): void {
-    setTimeout(() => {
-      this.inventoryTrendChart?.updateOptions({}, false, true, true);
-      this.assetHealthChart?.updateOptions({}, false, true, true);
-      window.dispatchEvent(new Event('resize'));
-    }, 0);
-  }
-
-  private remountCharts(): void {
-    this.showCharts = false;
-    this.cdr.detectChanges();
-    setTimeout(() => {
-      this.showCharts = true;
-      this.cdr.detectChanges();
-      this.reflowCharts();
-    }, 0);
   }
 
   private buildMonthSeries(records: Array<any>): number[] {
@@ -257,12 +298,20 @@ export class DashAnalyticsComponent implements OnInit {
     return 'success';
   }
 
-  private isExpiringSoon(renewalDate: string | null | undefined): boolean {
-    if (!renewalDate) return false;
+  /** Whole days from today until `value`; negative once past, null when unset or unparseable. */
+  private daysUntil(value: string | null | undefined): number | null {
+    if (!value) return null;
+    const target = new Date(value);
+    if (Number.isNaN(target.getTime())) return null;
     const today = new Date();
-    const due = new Date(renewalDate);
-    const diffDays = Math.round((due.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
-    return diffDays <= 30;
+    const startOfDay = (date: Date) => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+    return Math.round((startOfDay(target) - startOfDay(today)) / 86400000);
+  }
+
+  /** Within the next 30 days, or already past. */
+  private isExpiringSoon(renewalDate: string | null | undefined): boolean {
+    const days = this.daysUntil(renewalDate);
+    return days !== null && days <= 30;
   }
 
   private buildAssignmentHeatmap(assignments: Array<any>, employees: Array<any>): Array<{ department: string; count: number }> {

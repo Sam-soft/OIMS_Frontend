@@ -89,9 +89,9 @@
 }
 
 #customerChart .apexcharts-tooltip {
-  color: #000000;
+  color: --app-text;
 }
 
 #customerChart .apexcharts-tooltip .apexcharts-tooltip-series-group.active {
-  background: #ffffff !important;
+  // background: --app-bg !important;
 }

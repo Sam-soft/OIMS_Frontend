@@ -163,6 +163,10 @@ export interface ProcurementRequest {
   Item: string;
   Quantity: number;
   Status?: string | null;
+  /** Set when an employee raised the request from their own portal. */
+  RequestedByEmployeeId?: number | null;
+  RequestedByName?: string | null;
+  Justification?: string | null;
   CreatedAt?: string | null;
 }
 
@@ -485,8 +489,12 @@ export class OimsCrudService {
   }
 
   // Procurement endpoints
-  getProcurements() {
-    return this.http.get<ProcurementRequest[]>(`${this.apiUrl}/procurements/`);
+  getProcurements(limit?: number) {
+    const params: any = {};
+    if (limit != null) {
+      params.limit = limit;
+    }
+    return this.http.get<ProcurementRequest[]>(`${this.apiUrl}/procurements/`, { params });
   }
 
   createProcurement(payload: Partial<ProcurementRequest>) {
@@ -531,8 +539,12 @@ export class OimsCrudService {
     return this.http.put<any>(`${this.apiUrl}/maintenance/vendors/${id}`, payload);
   }
 
-  getWorkOrders() {
-    return this.http.get<any[]>(`${this.apiUrl}/maintenance/workorders`);
+  getWorkOrders(limit?: number) {
+    const params: any = {};
+    if (limit != null) {
+      params.limit = limit;
+    }
+    return this.http.get<any[]>(`${this.apiUrl}/maintenance/workorders`, { params });
   }
 
   createWorkOrder(payload: any) {
@@ -545,5 +557,24 @@ export class OimsCrudService {
 
   getWorkOrdersForAsset(detailedAssetId: number) {
     return this.http.get<any[]>(`${this.apiUrl}/maintenance/assets/${detailedAssetId}/workorders`);
+  }
+
+  /**
+   * Take an asset in for repair: it is returned from whoever holds it and moves into
+   * Maintenance, where it cannot be assigned until the work order is resolved.
+   */
+  startWorkOrder(workOrderId: number) {
+    return this.http.put<any>(`${this.apiUrl}/maintenance/workorders/${workOrderId}/start`, {});
+  }
+
+  /**
+   * Close a reported issue. Who resolved it and when are stamped by the backend from the
+   * caller's token, so they cannot be spoofed from here.
+   */
+  resolveWorkOrder(
+    workOrderId: number,
+    payload: { Resolution?: string; RepairCost?: number; VendorId?: number; Status?: string; AssetStatus?: string }
+  ) {
+    return this.http.put<any>(`${this.apiUrl}/maintenance/workorders/${workOrderId}/resolve`, payload);
   }
 }

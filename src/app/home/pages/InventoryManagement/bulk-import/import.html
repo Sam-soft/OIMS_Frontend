@@ -5,7 +5,9 @@
       <p class="text-muted mb-0">Upload spreadsheet data to bulk import inventory records.</p>
     </div>
     <button class="btn btn-primary btn-sm" (click)="upload()"
-      [disabled]="!selectedFile || missingRequiredColumns.length > 0">Upload</button>
+      [disabled]="!selectedFile || missingRequiredColumns.length > 0 || isUploading">
+      {{ isUploading ? 'Uploading...' : 'Upload' }}
+    </button>
   </div>
   <div class="card-body">
     <div class="mb-3">
@@ -13,6 +15,9 @@
     </div>
     <div *ngIf="fileValidationError" class="alert alert-warning">
       {{ fileValidationError }}
+    </div>
+    <div *ngIf="rowWidthWarning" class="alert alert-warning">
+      {{ rowWidthWarning }}
     </div>
     <div *ngIf="selectedFile" class="alert alert-secondary">
       Selected file: {{ selectedFile.name }}
@@ -101,7 +106,7 @@
           </thead>
           <tbody>
             <tr *ngFor="let row of previewRows">
-              <td *ngFor="let header of previewHeaders">{{ row[header] }}</td>
+              <td *ngFor="let cell of row">{{ cell }}</td>
             </tr>
           </tbody>
         </table>

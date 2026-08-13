@@ -55,7 +55,7 @@
                         <label class="form-label">Status</label>
                         <select name="Status" class="form-control" [(ngModel)]="model.Status">
                             <option [ngValue]="undefined">-- select --</option>
-                            <option *ngFor="let s of statuses" [ngValue]="s.StatusName">{{s.StatusName}}</option>
+                            <option *ngFor="let s of statusOptions" [ngValue]="s">{{ s }}</option>
                         </select>
                         <!-- <input class="form-control" name="Status" [(ngModel)]="model.Status" /> -->
                     </div>

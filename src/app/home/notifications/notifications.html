@@ -1,0 +1,120 @@
+<div class="notifications-shell">
+  <div class="notifications-hero">
+    <div>
+      <div class="notifications-eyebrow">Activity</div>
+      <h4 class="notifications-title">Notifications</h4>
+      <p class="notifications-subtitle mb-0">
+        Everything that has happened across the inventory - assets added, assigned, returned, reported and repaired.
+      </p>
+    </div>
+    <div class="notifications-hero-actions">
+      <span class="notifications-total">{{ filtered.length }}</span>
+      <span class="notifications-total-label">shown of {{ all.length }}</span>
+      <div class="notifications-live">
+        <button type="button" class="notifications-live-toggle" [class.is-live]="liveUpdates"
+          (click)="toggleLiveUpdates()"
+          [title]="liveUpdates ? 'Live updates on - click to pause' : 'Live updates paused - click to resume'">
+          <span class="notifications-live-dot"></span>
+          {{ liveUpdates ? 'Live' : 'Paused' }}
+        </button>
+        <small class="notifications-live-stamp" *ngIf="lastUpdated">
+          {{ isRefreshing ? 'Updating...' : 'Updated ' + relativeTime(lastUpdated) }}
+        </small>
+      </div>
+      <button class="btn btn-sm btn-light" type="button" (click)="load()">
+        <i class="feather icon-refresh-cw"></i> Refresh
+      </button>
+    </div>
+  </div>
+
+  <!-- The alert itself, so switching it back on shows the effect straight away. -->
+  <app-pending-actions-alert></app-pending-actions-alert>
+
+  <div class="notifications-settings">
+    <div class="notifications-settings__text">
+      <div class="fw-semibold">Pending submissions alert</div>
+      <small class="text-muted">
+        The reminder in the bottom-right corner for reported issues and equipment requests still waiting on an answer.
+        <span *ngIf="alertSettings.enabled() && alertSettings.isSnoozed()">
+          Snoozed until {{ alertSettings.snoozedUntilLabel() }}.
+        </span>
+        <span *ngIf="!alertSettings.enabled()">Currently switched off.</span>
+      </small>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+      <button class="btn btn-sm btn-outline-secondary" type="button" *ngIf="alertSettings.enabled() && alertSettings.isSnoozed()"
+        (click)="resumeAlertNow()">Show now</button>
+      <div class="form-check form-switch mb-0">
+        <input class="form-check-input" type="checkbox" role="switch" id="pendingAlertToggle"
+          [checked]="alertSettings.enabled()" (change)="toggleAlert()" />
+        <label class="form-check-label small ms-1" for="pendingAlertToggle">
+          {{ alertSettings.enabled() ? 'On' : 'Off' }}
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <div class="notifications-toolbar">
+    <div class="notifications-search">
+      <i class="feather icon-search"></i>
+      <input class="form-control" placeholder="Search by asset, person or note" [(ngModel)]="search" />
+      <button class="notifications-search-clear" type="button" *ngIf="search" (click)="search = ''">
+        <i class="feather icon-x"></i>
+      </button>
+    </div>
+
+    <div class="notifications-chips">
+      <button *ngFor="let kind of kinds" type="button" class="chip chip--{{ kindMeta[kind].tone }}"
+        [class.chip--active]="isKindActive(kind)" (click)="toggleKind(kind)" [disabled]="!countOf(kind)">
+        <i class="feather {{ kindMeta[kind].icon }}"></i>
+        {{ kindMeta[kind].label }}
+        <span class="chip__count">{{ countOf(kind) }}</span>
+      </button>
+      <button type="button" class="chip chip--reset" *ngIf="hasFilters" (click)="clearFilters()">Clear</button>
+    </div>
+  </div>
+
+  <div *ngIf="isLoading" class="notifications-empty">Loading activity...</div>
+  <div *ngIf="loadFailed" class="alert alert-warning">Unable to load activity right now. Please try again shortly.</div>
+
+  <div *ngIf="!isLoading && !filtered.length && !loadFailed" class="notifications-empty">
+    <i class="feather icon-inbox"></i>
+    <div>{{ all.length ? 'Nothing matches the current filters.' : 'No activity has been recorded yet.' }}</div>
+  </div>
+
+  <div class="notifications-groups" *ngIf="!isLoading && filtered.length">
+    <section class="notifications-group" *ngFor="let group of groups">
+      <div class="notifications-group-head">
+        <span>{{ group.label }}</span>
+        <span class="notifications-group-count">{{ group.items.length }}</span>
+      </div>
+
+      <ul class="notifications-list">
+        <li class="notification" *ngFor="let item of group.items">
+          <span class="notification__icon notification__icon--{{ kindMeta[item.kind].tone }}">
+            <i class="feather {{ kindMeta[item.kind].icon }}"></i>
+          </span>
+          <div class="notification__body">
+            <div class="notification__title">{{ item.title }}</div>
+            <div class="notification__detail" *ngIf="item.detail">{{ item.detail }}</div>
+            <div class="notification__meta">
+              <span class="notification__tag notification__tag--{{ kindMeta[item.kind].tone }}">
+                {{ kindMeta[item.kind].label }}
+              </span>
+              <span class="notification__actor"><i class="feather icon-user"></i> {{ item.actor }}</span>
+              <span class="notification__time" [title]="exactTime(item.timestamp)">{{ relativeTime(item.timestamp) }}</span>
+            </div>
+          </div>
+          <a class="notification__go" *ngIf="item.link" [routerLink]="item.link.path"
+            [queryParams]="item.link.query || {}" title="Open">
+            <i class="feather icon-chevron-right"></i>
+          </a>
+        </li>
+      </ul>
+    </section>
+
+    <div class="text-center mt-3" *ngIf="hasMore">
+      <button class="btn btn-sm btn-outline-primary" type="button" (click)="showMore()">Show older activity</button>
+    </div>
+  </div>
+</div>
