@@ -18,11 +18,15 @@ import autoTable from 'jspdf-autotable';
 import {
   PDF_BRAND_FILL,
   PDF_BRAND_TEXT,
+  PDF_FOOT_FILL,
+  PDF_FOOT_TEXT,
   PDF_HEADER_FILL,
   PDF_HEADER_TEXT,
   PDF_SECTION_FILL,
   PDF_SUBSECTION_FILL,
   PDF_ZEBRA_FILL,
+  loadPdfBrandLogo,
+  pdfAmount,
   pdfText
 } from 'src/app/shared/pdf-export.util';
 
@@ -321,13 +325,26 @@ export class AddDetailedAsset implements OnInit {
   }
 
   // Export selected asset tags to PDF
-  downloadAssetTagsPdf(): void {
+  async downloadAssetTagsPdf(): Promise<void> {
     const selectedIds = Object.keys(this.assetTagSelected).filter((k) => this.assetTagSelected[Number(k)]).map((k) => Number(k));
     const selectedAssets = this.assets.filter((a) => selectedIds.includes(Number(a.DetailedAssetId ?? -1)));
     if (!selectedAssets.length) {
       this.notify.info('No assets selected');
       return;
     }
+
+    // Each tag carries the company logo. If the image cannot be read the tags are still
+    // worth printing, so fall back to text-only rather than abandoning the export.
+    const logo = await loadPdfBrandLogo();
+    if (!logo) {
+      this.notify.info('Company logo could not be loaded - tags will print without it.');
+    }
+    // Tall enough that the wordmark under the mark still reads once printed.
+    const logoHeight = 38;
+    const logoWidth = logo ? (logo.width / logo.height) * logoHeight : 0;
+    const logoGap = 8;
+    const tagPadding = 6;
+    const tagIndent = logo ? tagPadding + logoWidth + logoGap : tagPadding;
 
     const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
     const startY = this.drawPdfTitle(doc, 'Inventory Tags', `${selectedAssets.length} tag(s) · Generated ${this.formatExportDate(new Date().toISOString())}`);
@@ -337,11 +354,43 @@ export class AddDetailedAsset implements OnInit {
       head: [['#', 'Asset Tag']],
       body: selectedAssets.map((asset, index) => [String(index + 1), pdfText(asset.AssetTag || '-')]),
       theme: 'grid',
-      styles: { font: 'helvetica', fontSize: 10, cellPadding: 6 },
+      styles: { font: 'helvetica', fontSize: 10, cellPadding: tagPadding },
       headStyles: { fillColor: PDF_HEADER_FILL, textColor: PDF_HEADER_TEXT, fontStyle: 'bold', halign: 'center' },
       alternateRowStyles: { fillColor: PDF_ZEBRA_FILL },
-      columnStyles: { 0: { cellWidth: 40, halign: 'center' } },
-      margin: { left: 28, right: 28 }
+      columnStyles: {
+        0: { cellWidth: 40, halign: 'center' },
+        // Left padding reserves the strip the logo is drawn into, so the tag text starts
+        // after it instead of underneath it.
+        1: { cellPadding: { top: tagPadding, right: tagPadding, bottom: tagPadding, left: tagIndent } }
+      },
+      margin: { left: 28, right: 28 },
+      didParseCell: (data) => {
+        if (data.column.index !== 1) {
+          return;
+        }
+        if (data.section === 'body') {
+          data.cell.styles.minCellHeight = logoHeight + tagPadding * 2;
+          data.cell.styles.valign = 'middle';
+          data.cell.styles.fontStyle = 'bold';
+          data.cell.styles.fontSize = 11;
+        } else {
+          // The heading needs no room for a logo.
+          data.cell.styles.cellPadding = tagPadding;
+        }
+      },
+      didDrawCell: (data) => {
+        if (!logo || data.section !== 'body' || data.column.index !== 1) {
+          return;
+        }
+        doc.addImage(
+          logo.dataUrl,
+          'PNG',
+          data.cell.x + tagPadding,
+          data.cell.y + (data.cell.height - logoHeight) / 2,
+          logoWidth,
+          logoHeight
+        );
+      }
     });
 
     this.addPdfPageNumbers(doc);
@@ -490,11 +539,23 @@ export class AddDetailedAsset implements OnInit {
       subMap.get(subCategory)!.push(asset);
     }
 
+    // Every subcategory's purchase-cost total, in the order they are printed, so the
+    // closing summary can repeat them and add up to the total asset value. Both follow
+    // the filters in force, since they are computed from `filteredAssets`.
+    const subCategoryTotals: Array<{ category: string; subCategory: string; count: number; total: number }> = [];
+
     for (const [parentCategory, subGroups] of Array.from(parentGroups.entries()).sort((a, b) => a[0].localeCompare(b[0]))) {
       cursorY = this.drawPdfSectionHeading(doc, `Category Name: ${parentCategory}`, cursorY + 8, { emphasis: true });
 
       for (const [subCategory, subAssets] of Array.from(subGroups.entries()).sort((a, b) => a[0].localeCompare(b[0]))) {
         cursorY = this.drawPdfSectionHeading(doc, `Subcategory: ${subCategory}`, cursorY + 4, { emphasis: false });
+        const subCategoryTotal = this.sumPurchaseCost(subAssets);
+        subCategoryTotals.push({
+          category: parentCategory,
+          subCategory,
+          count: subAssets.length,
+          total: subCategoryTotal
+        });
 
         // Fixed column set - custom values are rendered as their own nested table per
         // asset below, so a subcategory with extra fields never widens the main table.
@@ -517,7 +578,7 @@ export class AddDetailedAsset implements OnInit {
             asset.Name || '-',
             asset.MakeModel || '-',
             asset.SerialNo || '-',
-            asset.PurchaseCost == null ? '-' : String(asset.PurchaseCost),
+            asset.PurchaseCost == null ? '-' : pdfAmount(asset.PurchaseCost),
             this.formatExportDate(asset.PurchaseDate),
             this.formatExportDate(asset.WarrantyEnd),
             asset.Status || '-'
@@ -528,9 +589,19 @@ export class AddDetailedAsset implements OnInit {
           startY: cursorY,
           head: [headers],
           body,
+          // The subcategory's own purchase-cost total, printed once under its rows.
+          foot: [
+            [
+              { content: pdfText(`${subCategory} Total - ${subAssets.length} asset(s)`), colSpan: 4, styles: { halign: 'right' as const } },
+              { content: pdfAmount(subCategoryTotal), styles: { halign: 'right' as const } },
+              { content: '', colSpan: 3 }
+            ]
+          ],
+          showFoot: 'lastPage',
           theme: 'grid',
           styles: { font: 'helvetica', fontSize: 8, cellPadding: 4, overflow: 'linebreak', valign: 'top' },
           headStyles: { fillColor: PDF_HEADER_FILL, textColor: PDF_HEADER_TEXT, fontStyle: 'bold', halign: 'center' },
+          footStyles: { fillColor: PDF_FOOT_FILL, textColor: PDF_FOOT_TEXT, fontStyle: 'bold' },
           alternateRowStyles: { fillColor: PDF_ZEBRA_FILL },
           columnStyles: {
             4: { halign: 'right' },
@@ -566,8 +637,68 @@ export class AddDetailedAsset implements OnInit {
       }
     }
 
+    this.drawAssetValueSummary(doc, subCategoryTotals, cursorY);
     this.addPdfPageNumbers(doc);
     doc.save('Inventory_Stock.pdf');
+  }
+
+  /** Purchase costs added up, ignoring assets saved without one. */
+  private sumPurchaseCost(assets: DetailedAsset[]): number {
+    return assets.reduce((total, asset) => {
+      const cost = Number(asset.PurchaseCost);
+      return Number.isFinite(cost) ? total + cost : total;
+    }, 0);
+  }
+
+  /**
+   * Closing table of the stock PDF: every subcategory total that was printed above,
+   * followed by the value of everything in the export.
+   */
+  private drawAssetValueSummary(
+    doc: jsPDF,
+    subCategoryTotals: Array<{ category: string; subCategory: string; count: number; total: number }>,
+    startY: number
+  ): void {
+    const grandTotal = subCategoryTotals.reduce((total, group) => total + group.total, 0);
+    const totalAssets = subCategoryTotals.reduce((count, group) => count + group.count, 0);
+    const cursorY = this.drawPdfSectionHeading(doc, 'Asset Value Summary', startY + 10, { emphasis: true });
+
+    autoTable(doc, {
+      startY: cursorY,
+      head: [['Category Name', 'Subcategory', 'Assets', 'Total Price']],
+      body: subCategoryTotals.map((group) => [
+        pdfText(group.category),
+        pdfText(group.subCategory),
+        String(group.count),
+        pdfAmount(group.total)
+      ]),
+      // The closing total, with its figure under the same column as the subcategory
+      // totals it adds up, and the asset count carried across too.
+      foot: [
+        [
+          { content: pdfText('TotalAssetValue ='), colSpan: 2, styles: { halign: 'right' as const } },
+          { content: String(totalAssets), styles: { halign: 'center' as const } },
+          { content: pdfAmount(grandTotal), styles: { halign: 'right' as const } }
+        ]
+      ],
+      showFoot: 'lastPage',
+      theme: 'grid',
+      styles: { font: 'helvetica', fontSize: 8.5, cellPadding: 4, overflow: 'linebreak' },
+      headStyles: { fillColor: PDF_HEADER_FILL, textColor: PDF_HEADER_TEXT, fontStyle: 'bold', halign: 'center' },
+      footStyles: {
+        fillColor: PDF_BRAND_FILL,
+        textColor: [255, 255, 255],
+        fontStyle: 'bold',
+        fontSize: 10.5,
+        cellPadding: 6
+      },
+      alternateRowStyles: { fillColor: PDF_ZEBRA_FILL },
+      columnStyles: {
+        2: { halign: 'center', cellWidth: 60 },
+        3: { halign: 'right', cellWidth: 110 }
+      },
+      margin: { left: 28, right: 28 }
+    });
   }
 
   /** Indented Field/Value sub-table for one asset's custom values. Returns the next Y. */

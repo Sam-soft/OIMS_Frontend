@@ -1,8 +1,8 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { environment } from 'src/environments/environment';
-import { throwError } from 'rxjs';
-import { catchError } from 'rxjs/operators';
+import { Observable, of, throwError } from 'rxjs';
+import { catchError, switchMap } from 'rxjs/operators';
 
 export interface Category {
   CategoryId?: number;
@@ -201,6 +201,32 @@ export class OimsCrudService {
     return throwError(() => error);
   }
 
+  /**
+   * Every list endpoint pages its results and defaults to a single page, so a plain GET
+   * silently stops at the first 100 rows. Walk the pages instead and hand back the whole
+   * list, which is what the inventory screens filter, page and export against.
+   */
+  private fetchAllPages<T>(url: string, baseParams: Record<string, any> = {}): Observable<T[]> {
+    // 1000 is the largest page the API accepts; the cap is a runaway guard, not a limit
+    // anyone should reach (50k rows).
+    const pageSize = 1000;
+    const maxPages = 50;
+
+    const readPage = (skip: number, collected: T[], page: number): Observable<T[]> =>
+      this.http.get<T[]>(url, { params: { ...baseParams, skip, limit: pageSize } }).pipe(
+        switchMap((batch) => {
+          const rows = collected.concat(batch ?? []);
+          // A short page means the end of the list.
+          if ((batch?.length ?? 0) < pageSize || page >= maxPages) {
+            return of(rows);
+          }
+          return readPage(skip + pageSize, rows, page + 1);
+        })
+      );
+
+    return readPage(0, [], 1);
+  }
+
   getCategories() {
     return this.http.get<Category[]>(`${this.apiUrl}/assets/categories`);
   }
@@ -307,7 +333,7 @@ export class OimsCrudService {
   }
 
   getEmployees() {
-    return this.http.get<EmployeeDetail[]>(`${this.apiUrl}/employees/`);
+    return this.fetchAllPages<EmployeeDetail>(`${this.apiUrl}/employees/`);
   }
 
   getEmployeeByUserId(userId: string) {
@@ -342,7 +368,7 @@ export class OimsCrudService {
 
   // Detailed categories / assets
   getDetailedCategories() {
-    return this.http.get<DetailedCategory[]>(`${this.apiUrl}/detailed/categories`);
+    return this.fetchAllPages<DetailedCategory>(`${this.apiUrl}/detailed/categories`);
   }
 
   createDetailedCategory(payload: DetailedCategory) {
@@ -363,7 +389,7 @@ export class OimsCrudService {
   }
 
   getDeletedDetailedCategories() {
-    return this.http.get<DetailedCategory[]>(`${this.apiUrl}/detailed/categories/deleted`);
+    return this.fetchAllPages<DetailedCategory>(`${this.apiUrl}/detailed/categories/deleted`);
   }
 
   restoreDetailedCategory(id: number) {
@@ -379,15 +405,23 @@ export class OimsCrudService {
   }
 
   getDeletedDetailedAssets() {
-    return this.http.get<DetailedAsset[]>(`${this.apiUrl}/detailed/assets/deleted`);
+    return this.fetchAllPages<DetailedAsset>(`${this.apiUrl}/detailed/assets/deleted`);
   }
 
   restoreDetailedAsset(id: number) {
     return this.http.post<DetailedAsset>(`${this.apiUrl}/detailed/assets/${id}/restore`, {});
   }
 
-  getDetailedAssets() {
-    return this.http.get<DetailedAsset[]>(`${this.apiUrl}/detailed/assets`);
+  /**
+   * The whole asset list by default, fetched page by page - the listings filter, page and
+   * export client-side, so a truncated list would quietly hide inventory. Pass `limit`
+   * only where a capped peek is wanted (the notification digest, for instance).
+   */
+  getDetailedAssets(limit?: number) {
+    if (limit != null) {
+      return this.http.get<DetailedAsset[]>(`${this.apiUrl}/detailed/assets`, { params: { limit } });
+    }
+    return this.fetchAllPages<DetailedAsset>(`${this.apiUrl}/detailed/assets`);
   }
 
   getDetailedAsset(id: number) {
@@ -421,7 +455,7 @@ export class OimsCrudService {
     if (detailedAssetId != null) {
       params.detailed_asset_id = detailedAssetId;
     }
-    return this.http.get<any[]>(`${this.apiUrl}/detailed/assignments`, { params });
+    return this.fetchAllPages<any>(`${this.apiUrl}/detailed/assignments`, params);
   }
 
   returnDetailedAsset(assignmentId: number, payload: Partial<{ ReturnedDate?: string | null; Remarks?: string | null; ReturnedBy?: string | null; Status?: string | null }>) {
@@ -432,12 +466,18 @@ export class OimsCrudService {
     return this.http.post<{ returns: any[]; failed_assignment_ids: number[] }>(`${this.apiUrl}/detailed/assignments/bulk/return`, payload);
   }
 
-  getDetailedHistory(detailedAssetId?: number) {
+  /** The whole history by default; `limit` asks for a single capped page instead. */
+  getDetailedHistory(detailedAssetId?: number, limit?: number) {
     const params: any = {};
     if (detailedAssetId != null) {
       params.detailed_asset_id = detailedAssetId;
     }
-    return this.http.get<DetailedAssetHistory[]>(`${this.apiUrl}/detailed/history`, { params });
+    if (limit != null) {
+      return this.http.get<DetailedAssetHistory[]>(`${this.apiUrl}/detailed/history`, {
+        params: { ...params, limit }
+      });
+    }
+    return this.fetchAllPages<DetailedAssetHistory>(`${this.apiUrl}/detailed/history`, params);
   }
 
   createDetailedHistory(payload: any) {
