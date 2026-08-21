@@ -1,0 +1,20 @@
+<nav *ngIf="visible()" aria-label="Pagination">
+  <ul class="pagination pagination-sm mb-0 flex-wrap justify-content-end">
+    <li class="page-item" [class.disabled]="current() <= 1">
+      <a class="page-link" role="button" (click)="go(current() - 1)">Prev</a>
+    </li>
+
+    <ng-container *ngFor="let item of items()">
+      <li *ngIf="isNumber(item); else gap" class="page-item" [class.active]="item === current()">
+        <a class="page-link" role="button" (click)="go(item)">{{ item }}</a>
+      </li>
+      <ng-template #gap>
+        <li class="page-item disabled page-gap"><span class="page-link">{{ ellipsis }}</span></li>
+      </ng-template>
+    </ng-container>
+
+    <li class="page-item" [class.disabled]="current() >= totalPages()">
+      <a class="page-link" role="button" (click)="go(current() + 1)">Next</a>
+    </li>
+  </ul>
+</nav>

@@ -6,6 +6,7 @@ import { NotificationService } from 'src/app/services/notification.service';
 import { DetailedAsset, DetailedAssetHistory, DetailedCategory, EmployeeDetail, OimsCrudService } from 'src/app/services/oims-crud.service';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import { employeeDisplayName, resolveNoteActors } from 'src/app/shared/employee-name.util';
 import {
   PDF_BRAND_FILL,
   PDF_BRAND_TEXT,
@@ -340,8 +341,13 @@ export class DetailedHistory implements OnInit {
     return this.employees.find((e) => e.EmployeeId === employeeId)?.FullName || '—';
   }
 
+  /** Who carried out the assignment, named rather than identified by UserId. */
+  getAssignedBy(): string {
+    return employeeDisplayName(this.viewAssignment?.AssignedBy, this.employees) || '—';
+  }
+
   getReturnTo(): string {
-    return this.viewAssignment?.ReturnedBy || '—';
+    return employeeDisplayName(this.viewAssignment?.ReturnedBy, this.employees) || '—';
   }
 
   getReturnBy(): string {
@@ -388,7 +394,8 @@ export class DetailedHistory implements OnInit {
 
   getHistoryDetail(history: DetailedAssetHistory): string {
     const action = String(history.Action || '').toLowerCase();
-    const notes = String(history.Notes || '').trim();
+    // Notes name the person who acted by UserId, so show who that is.
+    const notes = resolveNoteActors(history.Notes, this.employees).trim();
     if (notes) {
       return notes;
     }
@@ -409,14 +416,6 @@ export class DetailedHistory implements OnInit {
 
   totalPages() {
     return Math.max(1, Math.ceil(this.filteredHistories.length / this.pageSize));
-  }
-
-  prevPage() {
-    this.page = Math.max(1, this.page - 1);
-  }
-
-  nextPage() {
-    this.page = Math.min(this.totalPages(), this.page + 1);
   }
 
   gotoPage(n: number) {

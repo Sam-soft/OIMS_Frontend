@@ -8,7 +8,7 @@
   </div>
   <div class="card-body table-scroll-x">
     <div class="mb-3 d-flex align-items-center gap-2">
-      <input class="form-control form-control-sm w-25" placeholder="Search software or vendor" [(ngModel)]="search" />
+      <input class="form-control form-control-sm w-25" placeholder="Search software or vendor" [(ngModel)]="search" (ngModelChange)="onFilterChange()" />
     </div>
 
     <table class="table table-hover align-middle table-nowrap">
@@ -44,12 +44,8 @@
       </tbody>
     </table>
 
-    <div class="d-flex justify-content-between align-items-center mt-2">
-      <div>Showing page {{ page }} / {{ totalPages() }}</div>
-      <div>
-        <button class="btn btn-sm btn-outline-secondary me-1" (click)="prevPage()">Prev</button>
-        <button class="btn btn-sm btn-outline-secondary" (click)="nextPage()">Next</button>
-      </div>
+    <div class="d-flex justify-content-end align-items-center mt-2">
+      <app-pagination [page]="page" [totalPages]="totalPages()" (pageChange)="gotoPage($event)"></app-pagination>
     </div>
   </div>
 

@@ -125,12 +125,7 @@ export class MyAssets implements OnInit {
   totalPages(): number {
     return Math.max(1, Math.ceil(this.filteredAssets.length / this.pageSize));
   }
-  prevPage(): void {
-    this.page = Math.max(1, this.page - 1);
-  }
-  nextPage(): void {
-    this.page = Math.min(this.totalPages(), this.page + 1);
-  }
+
   gotoPage(page: number): void {
     this.page = page;
   }

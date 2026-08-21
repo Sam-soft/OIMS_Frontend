@@ -47,12 +47,9 @@ export class Category implements OnInit {
     return Math.max(1, Math.ceil(this.filteredCategories.length / this.pageSize));
   }
 
-  prevPage() {
-    this.page = Math.max(1, this.page - 1);
-  }
-
-  nextPage() {
-    this.page = Math.min(this.totalPages(), this.page + 1);
+  /** Filters narrow the list, so start reading it from the top again. */
+  onFilterChange(): void {
+    this.page = 1;
   }
 
   gotoPage(n: number) {

@@ -84,7 +84,7 @@ export class AssignmentsDetailedList implements OnInit {
       })
       .filter(asset => {
         if (!q) return true;
-        return [asset.AssetTag, asset.Name, asset.MakeModel, asset.Status]
+        return [asset.AssetTag, asset.Name, asset.MakeModel, asset.SerialNo, asset.Status]
           .some(value => String(value || '').toLowerCase().includes(q));
       });
   }
@@ -98,8 +98,11 @@ export class AssignmentsDetailedList implements OnInit {
     return Math.max(1, Math.ceil(this.filteredAssets.length / this.pageSize));
   }
 
-  prevPage(): void { this.page = Math.max(1, this.page - 1); }
-  nextPage(): void { this.page = Math.min(this.totalPages, this.page + 1); }
+  /** Filters narrow the list, so start reading it from the top again. */
+  onFilterChange(): void {
+    this.page = 1;
+  }
+
   gotoPage(n: number): void { this.page = n; }
 
   getCategoryName(id?: number | null): string {

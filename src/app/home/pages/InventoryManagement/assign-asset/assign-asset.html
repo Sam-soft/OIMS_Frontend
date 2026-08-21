@@ -3,22 +3,22 @@
     <div class="d-flex align-items-center">
       <h5 class="mb-0">Assign Asset</h5>
       <div class="ms-4">
-        <input class="form-control form-control-sm" placeholder="Search assets" [(ngModel)]="search" />
+        <input class="form-control form-control-sm" placeholder="Search assets" [(ngModel)]="search" (ngModelChange)="onFilterChange()" />
       </div>
       <div class="ms-3 d-flex gap-2">
-        <select class="form-select form-select-sm" name="availabilityFilter" [(ngModel)]="availabilityFilter">
+        <select class="form-select form-select-sm" name="availabilityFilter" [(ngModel)]="availabilityFilter" (ngModelChange)="onFilterChange()">
           <option value="all">All Availability</option>
           <option value="available">Available</option>
           <option value="unavailable">Unavailable</option>
         </select>
-        <select class="form-select form-select-sm" name="employeeFilter" [(ngModel)]="employeeFilter">
+        <select class="form-select form-select-sm" name="employeeFilter" [(ngModel)]="employeeFilter" (ngModelChange)="onFilterChange()">
           <option [ngValue]="undefined">All Employees</option>
           <option *ngFor="let employee of employees" [ngValue]="employee.EmployeeId">{{ employee.FullName }}</option>
         </select>
       </div>
     </div>
     <div class="d-flex gap-2 align-items-center">
-      <select class="form-select form-select-sm" [(ngModel)]="pageSize">
+      <select class="form-select form-select-sm" [(ngModel)]="pageSize" (ngModelChange)="onFilterChange()">
         <option [ngValue]="5">5</option>
         <option [ngValue]="10">10</option>
         <option [ngValue]="25">25</option>
@@ -59,14 +59,7 @@
     </div>
   </div>
   <div class="card-footer d-flex justify-content-end align-items-center">
-    <small class="text-muted me-3">Showing {{ filteredAssets.length }} items</small>
-    <nav>
-      <ul class="pagination pagination-sm mb-0">
-        <li class="page-item" [class.disabled]="page === 1"><a class="page-link" (click)="prevPage()">Prev</a></li>
-        <li class="page-item" *ngFor="let p of [].constructor(totalPages()); let idx = index" [class.active]="page === idx + 1"><a class="page-link" (click)="gotoPage(idx + 1)">{{ idx + 1 }}</a></li>
-        <li class="page-item" [class.disabled]="page === totalPages()"><a class="page-link" (click)="nextPage()">Next</a></li>
-      </ul>
-    </nav>
+    <app-pagination [page]="page" [totalPages]="totalPages()" (pageChange)="gotoPage($event)"></app-pagination>
   </div>
 </div>
 

@@ -3,7 +3,8 @@ import { NotificationService } from 'src/app/services/notification.service';
 import { ActivatedRoute, Router } from '@angular/router';
 import { NgForm } from '@angular/forms';
 import { SharedModule } from 'src/app/theme/shared/shared.module';
-import { OimsCrudService, DetailedAsset, DetailedCategory, DetailedAssetHistory, AssetStatus } from 'src/app/services/oims-crud.service';
+import { OimsCrudService, DetailedAsset, DetailedCategory, DetailedAssetHistory, AssetStatus, EmployeeDetail } from 'src/app/services/oims-crud.service';
+import { resolveNoteActors } from 'src/app/shared/employee-name.util';
 
 @Component({
   selector: 'app-detailed-asset-detail',
@@ -18,6 +19,8 @@ export class DetailedAssetDetail implements OnInit {
   subCategories: DetailedCategory[] = [];
   history: DetailedAssetHistory[] = [];
   statuses: AssetStatus[] = [];
+  /** Only used to read the UserIds in the history notes as names. */
+  employees: EmployeeDetail[] = [];
 
   /**
    * The configured statuses, plus whatever this asset currently has.
@@ -63,6 +66,7 @@ export class DetailedAssetDetail implements OnInit {
       this.loadCategories();
       this.loadHistory();
       this.loadStatuses();
+      this.loadEmployees();
     });
   }
 
@@ -104,6 +108,19 @@ export class DetailedAssetDetail implements OnInit {
   private loadHistory() {
     if (!this.id) return;
     this.crud.getDetailedHistory(this.id).subscribe({ next: (data) => { this.history = data; this.cd.detectChanges(); }, error: () => { this.history = []; this.cd.detectChanges(); } });
+  }
+
+  private loadEmployees() {
+    this.crud.getEmployees().subscribe({
+      next: (data) => {
+        this.employees = data || [];
+        this.cd.detectChanges();
+      },
+      error: () => {
+        this.employees = [];
+        this.cd.detectChanges();
+      }
+    });
   }
 
   private loadStatuses() {
@@ -382,14 +399,6 @@ export class DetailedAssetDetail implements OnInit {
     return this.filteredHistory.slice(start, start + this.historyPageSize);
   }
 
-  prevHistoryPage(): void {
-    this.historyPage = Math.max(1, this.historyPage - 1);
-  }
-
-  nextHistoryPage(): void {
-    this.historyPage = Math.min(this.totalHistoryPages, this.historyPage + 1);
-  }
-
   gotoHistoryPage(page: number): void {
     this.historyPage = Math.min(this.totalHistoryPages, Math.max(1, page));
   }
@@ -405,7 +414,8 @@ export class DetailedAssetDetail implements OnInit {
 
   getHistoryDetail(history: DetailedAssetHistory): string {
     const action = String(history.Action || '').toLowerCase();
-    const notes = String(history.Notes || '').trim();
+    // Notes name the person who acted by UserId, so show who that is.
+    const notes = resolveNoteActors(history.Notes, this.employees).trim();
     if (notes) {
       return notes;
     }
