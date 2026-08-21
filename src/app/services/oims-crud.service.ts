@@ -232,7 +232,7 @@ export class OimsCrudService {
   }
 
   getCategories() {
-    return this.http.get<Category[]>(`${this.apiUrl}/assets/categories`);
+    return this.fetchAllPages<Category>(`${this.apiUrl}/assets/categories`);
   }
 
   createCategory(payload: Category) {
@@ -249,7 +249,7 @@ export class OimsCrudService {
   }
 
   getSubcategories() {
-    return this.http.get<SubCategory[]>(`${this.apiUrl}/assets/subcategories`);
+    return this.fetchAllPages<SubCategory>(`${this.apiUrl}/assets/subcategories`);
   }
 
   createSubcategory(payload: SubCategory) {
@@ -266,7 +266,7 @@ export class OimsCrudService {
   }
 
   getAssetStatuses() {
-    return this.http.get<AssetStatus[]>(`${this.apiUrl}/assets/statuses`);
+    return this.fetchAllPages<AssetStatus>(`${this.apiUrl}/assets/statuses`);
   }
 
   createAssetStatus(payload: AssetStatus) {
@@ -283,7 +283,7 @@ export class OimsCrudService {
   }
 
   getAssets() {
-    return this.http.get<Asset[]>(`${this.apiUrl}/assets/`);
+    return this.fetchAllPages<Asset>(`${this.apiUrl}/assets/`);
   }
 
   createAsset(payload: Asset) {
@@ -299,7 +299,7 @@ export class OimsCrudService {
   }
 
   getAssetComponents() {
-    return this.http.get<AssetComponent[]>(`${this.apiUrl}/assets/components`);
+    return this.fetchAllPages<AssetComponent>(`${this.apiUrl}/assets/components`);
   }
 
   assignAsset(payload: AssetAssignment) {
@@ -307,7 +307,7 @@ export class OimsCrudService {
   }
 
   getAssetAssignments() {
-    return this.http.get<AssetAssignment[]>(`${this.apiUrl}/assets/assignments`);
+    return this.fetchAllPages<AssetAssignment>(`${this.apiUrl}/assets/assignments`);
   }
 
   returnAsset(assignmentId: number, payload: Partial<AssetAssignment>) {
@@ -327,7 +327,7 @@ export class OimsCrudService {
   }
 
   getAssetHistory() {
-    return this.http.get<AssetHistory[]>(`${this.apiUrl}/assets/history`);
+    return this.fetchAllPages<AssetHistory>(`${this.apiUrl}/assets/history`);
   }
 
   uploadDetailedAssets(file: File) {
@@ -490,11 +490,10 @@ export class OimsCrudService {
 
   // Procurement endpoints
   getProcurements(limit?: number) {
-    const params: any = {};
     if (limit != null) {
-      params.limit = limit;
+      return this.http.get<ProcurementRequest[]>(`${this.apiUrl}/procurements/`, { params: { limit } });
     }
-    return this.http.get<ProcurementRequest[]>(`${this.apiUrl}/procurements/`, { params });
+    return this.fetchAllPages<ProcurementRequest>(`${this.apiUrl}/procurements/`);
   }
 
   createProcurement(payload: Partial<ProcurementRequest>) {
@@ -511,7 +510,7 @@ export class OimsCrudService {
 
   // Licensing
   getLicenses() {
-    return this.http.get<SoftwareLicense[]>(`${this.apiUrl}/licenses/`);
+    return this.fetchAllPages<SoftwareLicense>(`${this.apiUrl}/licenses/`);
   }
 
   createLicense(payload: Partial<SoftwareLicense>) {
@@ -528,7 +527,7 @@ export class OimsCrudService {
 
   // Maintenance: vendors & workorders
   getVendors() {
-    return this.http.get<any[]>(`${this.apiUrl}/maintenance/vendors`);
+    return this.fetchAllPages<any>(`${this.apiUrl}/maintenance/vendors`);
   }
 
   createVendor(payload: any) {
@@ -540,11 +539,10 @@ export class OimsCrudService {
   }
 
   getWorkOrders(limit?: number) {
-    const params: any = {};
     if (limit != null) {
-      params.limit = limit;
+      return this.http.get<any[]>(`${this.apiUrl}/maintenance/workorders`, { params: { limit } });
     }
-    return this.http.get<any[]>(`${this.apiUrl}/maintenance/workorders`, { params });
+    return this.fetchAllPages<any>(`${this.apiUrl}/maintenance/workorders`);
   }
 
   createWorkOrder(payload: any) {

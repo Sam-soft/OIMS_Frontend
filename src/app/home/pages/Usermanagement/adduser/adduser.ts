@@ -74,14 +74,6 @@ export class Adduser implements OnInit {
     return Math.max(1, Math.ceil(this.filteredEmployees.length / this.pageSize));
   }
 
-  prevPage() {
-    this.page = Math.max(1, this.page - 1);
-  }
-
-  nextPage() {
-    this.page = Math.min(this.totalPages(), this.page + 1);
-  }
-
   gotoPage(n: number) {
     this.page = n;
   }

@@ -248,16 +248,9 @@
                             </table>
                         </div>
                         <div
-                            class="d-flex justify-content-between align-items-center mt-3 gap-2 flex-column flex-md-row">
-                            <div class="small text-muted">Page {{ historyPage }} of {{ maintenanceHistoryTotalPages }}
-                            </div>
-                            <div class="btn-group btn-group-sm" role="group">
-                                <button type="button" class="btn btn-outline-secondary" [disabled]="historyPage <= 1"
-                                    (click)="goToHistoryPage(historyPage - 1)">Previous</button>
-                                <button type="button" class="btn btn-outline-secondary"
-                                    [disabled]="historyPage >= maintenanceHistoryTotalPages"
-                                    (click)="goToHistoryPage(historyPage + 1)">Next</button>
-                            </div>
+                            class="d-flex justify-content-end align-items-center mt-3 gap-2 flex-column flex-md-row">
+                            <app-pagination [page]="historyPage" [totalPages]="maintenanceHistoryTotalPages"
+                                (pageChange)="goToHistoryPage($event)"></app-pagination>
                         </div>
                     </div>
                 </div>

@@ -273,25 +273,9 @@
           </div>
 
           <div *ngIf="filteredAssets.length"
-            class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-3">
-            <small class="text-muted">
-              Showing {{ pagedAssets.length }} of {{ filteredAssets.length }} asset(s)
-              <span *ngIf="filteredAssets.length !== assets.length">(filtered from {{ assets.length }})</span>
-              &middot; page {{ assetPage }} of {{ assetTotalPages() }}
-            </small>
-            <nav *ngIf="assetTotalPages() > 1">
-              <ul class="pagination pagination-sm mb-0 flex-wrap">
-                <li class="page-item" [class.disabled]="assetPage === 1">
-                  <a class="page-link" role="button" (click)="assetPrevPage()">Prev</a>
-                </li>
-                <li class="page-item" *ngFor="let p of assetPageNumbers" [class.active]="assetPage === p">
-                  <a class="page-link" role="button" (click)="assetGotoPage(p)">{{ p }}</a>
-                </li>
-                <li class="page-item" [class.disabled]="assetPage === assetTotalPages()">
-                  <a class="page-link" role="button" (click)="assetNextPage()">Next</a>
-                </li>
-              </ul>
-            </nav>
+            class="d-flex justify-content-end align-items-center flex-wrap gap-2 mt-3">
+            <app-pagination [page]="assetPage" [totalPages]="assetTotalPages()"
+              (pageChange)="assetGotoPage($event)"></app-pagination>
           </div>
         </div>
         </div>

@@ -1,0 +1,18 @@
+.pagination {
+  .page-link {
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .page-item.disabled .page-link {
+    cursor: default;
+  }
+
+  // The gap marker is a label, not a link - it must not look clickable.
+  .page-gap .page-link {
+    background: transparent;
+    border-color: transparent;
+    cursor: default;
+    pointer-events: none;
+  }
+}

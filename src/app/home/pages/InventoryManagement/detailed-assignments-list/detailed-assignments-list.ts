@@ -5,6 +5,7 @@ import { SharedModule } from 'src/app/theme/shared/shared.module';
 import { AuthService } from 'src/app/services/auth.service';
 import { DetailedAsset, OimsCrudService, EmployeeDetail } from 'src/app/services/oims-crud.service';
 import { NotificationService } from 'src/app/services/notification.service';
+import { employeeDisplayName } from 'src/app/shared/employee-name.util';
 
 @Component({
   selector: 'app-detailed-assignments-list',
@@ -133,9 +134,11 @@ export class DetailedAssignmentsList implements OnInit {
     }
     if (!q) return rows;
     return rows.filter((a) => {
+      // The asset tag is the first column on screen, so it has to be searchable.
+      const assetTag = this.getAssetTag(a.DetailedAssetId).toLowerCase();
       const assetName = this.getAssetName(a.DetailedAssetId).toLowerCase();
       const employeeName = this.getEmployeeName(a.EmployeeId).toLowerCase();
-      const assignedBy = String(a.AssignedBy || '').toLowerCase();
+      const assignedBy = employeeDisplayName(a.AssignedBy, this.employees).toLowerCase();
       const remarks = String(a.Remarks || '').toLowerCase();
       const assignedDate = String(a.AssignedDate || '').toLowerCase();
       const returnedDate = String(a.ReturnedDate || '').toLowerCase();
@@ -144,6 +147,7 @@ export class DetailedAssignmentsList implements OnInit {
       return String(a.AssignmentId).includes(q)
         || String(a.DetailedAssetId).includes(q)
         || String(a.EmployeeId).includes(q)
+        || assetTag.includes(q)
         || assetName.includes(q)
         || employeeName.includes(q)
         || assignedBy.includes(q)
@@ -163,8 +167,6 @@ export class DetailedAssignmentsList implements OnInit {
     return Math.max(1, Math.ceil(this.filteredAssignments.length / this.pageSize));
   }
 
-  prevPage() { this.page = Math.max(1, this.page - 1); }
-  nextPage() { this.page = Math.min(this.totalPages(), this.page + 1); }
   gotoPage(n: number) { this.page = n; }
 
   onFilterChange(): void {

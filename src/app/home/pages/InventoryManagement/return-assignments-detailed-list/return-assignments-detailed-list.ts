@@ -3,6 +3,7 @@ import { NotificationService } from 'src/app/services/notification.service';
 import { AuthService } from 'src/app/services/auth.service';
 import { SharedModule } from 'src/app/theme/shared/shared.module';
 import { DetailedAsset, EmployeeDetail, OimsCrudService } from 'src/app/services/oims-crud.service';
+import { employeeDisplayName } from 'src/app/shared/employee-name.util';
 
 @Component({
   selector: 'app-return-detailed-assignments-list',
@@ -38,6 +39,7 @@ export class ReturnAssignmentsDetailedList implements OnInit {
   ngOnInit(): void {
     this.loadAssignments();
     this.loadAssets();
+    this.loadDeletedAssets();
     this.loadEmployees();
   }
 
@@ -57,14 +59,39 @@ export class ReturnAssignmentsDetailedList implements OnInit {
   private loadAssets(): void {
     this.crud.getDetailedAssets().subscribe({
       next: (data) => {
-        this.assets = data || [];
+        this.assets = this.mergeAssets(this.assets, data || []);
         this.cd.detectChanges();
       },
       error: () => {
-        this.assets = [];
+        this.assets = this.assets.filter((asset) => asset.IsDeleted === 1);
         this.cd.detectChanges();
       }
     });
+  }
+
+  /**
+   * An asset can be deleted while it is still out with someone, and that assignment stays
+   * on this list. Without the deleted assets loaded its row has no tag or name to show -
+   * or to search on.
+   */
+  private loadDeletedAssets(): void {
+    this.crud.getDeletedDetailedAssets().subscribe({
+      next: (data) => {
+        this.assets = this.mergeAssets(this.assets, data || []);
+        this.cd.detectChanges();
+      },
+      error: () => this.cd.detectChanges()
+    });
+  }
+
+  private mergeAssets(primary: DetailedAsset[], secondary: DetailedAsset[]): DetailedAsset[] {
+    const byId = new Map<number, DetailedAsset>();
+    for (const asset of [...primary, ...secondary]) {
+      if (asset.DetailedAssetId != null) {
+        byId.set(asset.DetailedAssetId, asset);
+      }
+    }
+    return Array.from(byId.values());
   }
 
   private loadEmployees(): void {
@@ -97,14 +124,19 @@ export class ReturnAssignmentsDetailedList implements OnInit {
         if (!q) return true;
         const asset = this.getAsset(assignment.DetailedAssetId);
         const employee = this.getEmployee(assignment.EmployeeId);
+        // Everything the row shows, so what is on screen is what can be searched.
         return [
           asset?.AssetTag,
           asset?.Name,
           asset?.MakeModel,
+          asset?.SerialNo,
+          asset?.Status,
           employee?.FullName,
-          assignment.AssignedBy,
+          employee?.UserId,
+          assignment.AssignedDate,
+          employeeDisplayName(assignment.AssignedBy, this.employees),
           assignment.Remarks
-        ].some((value) => String(value || '').toLowerCase().includes(q));
+        ].some((value) => String(value ?? '').toLowerCase().includes(q));
       });
   }
 
@@ -117,12 +149,9 @@ export class ReturnAssignmentsDetailedList implements OnInit {
     return Math.max(1, Math.ceil(this.filteredAssignments.length / this.pageSize));
   }
 
-  prevPage(): void {
-    this.page = Math.max(1, this.page - 1);
-  }
-
-  nextPage(): void {
-    this.page = Math.min(this.totalPages, this.page + 1);
+  /** Filters narrow the list, so start reading it from the top again. */
+  onFilterChange(): void {
+    this.page = 1;
   }
 
   gotoPage(n: number): void {

@@ -127,26 +127,8 @@ export class AddDetailedAsset implements OnInit {
     return Math.max(1, Math.ceil(this.filteredAssets.length / this.assetPageSize));
   }
 
-  /** Page numbers to offer, windowed so a long list does not print hundreds of links. */
-  get assetPageNumbers(): number[] {
-    const total = this.assetTotalPages();
-    const window = 5;
-    let first = Math.max(1, this.assetPage - Math.floor(window / 2));
-    const last = Math.min(total, first + window - 1);
-    first = Math.max(1, last - window + 1);
-    return Array.from({ length: last - first + 1 }, (_, index) => first + index);
-  }
-
   onAssetListChange(): void {
     this.assetPage = 1;
-  }
-
-  assetPrevPage(): void {
-    this.assetPage = Math.max(1, this.assetPage - 1);
-  }
-
-  assetNextPage(): void {
-    this.assetPage = Math.min(this.assetTotalPages(), this.assetPage + 1);
   }
 
   assetGotoPage(page: number): void {
@@ -191,17 +173,25 @@ export class AddDetailedAsset implements OnInit {
   }
 
   ngOnInit(): void {
-    this.loadData();
-  }
-
-  loadData() {
+    // Subscribed once, and never from loadData(): that runs again after every save, and
+    // would stack a fresh subscription each time.
     this.route.queryParams.subscribe(params => {
+      const wasEditing = this.selectedAssetId != null;
       this.activeTab = params['tab'] || 'addasset';
       this.selectedAssetId = params['assetId'] ? Number(params['assetId']) : null;
       if (this.activeTab !== 'showAsset') {
         this.selectedAssetId = null;
       }
+      // Back on the listing after the detail editor: pick up what was changed there,
+      // rather than showing the rows as they were before the edit.
+      if (wasEditing && this.selectedAssetId == null) {
+        this.loadAssets();
+      }
     });
+    this.loadData();
+  }
+
+  loadData() {
     this.crud.getDetailedCategories().subscribe({
       next: (d) => {
         this.categories = d;
@@ -215,16 +205,7 @@ export class AddDetailedAsset implements OnInit {
       }
     });
 
-    this.crud.getDetailedAssets().subscribe({
-      next: (d) => {
-        this.assets = d;
-        this.cd.detectChanges();
-      },
-      error: () => {
-        this.assets = [];
-        this.cd.detectChanges();
-      }
-    });
+    this.loadAssets();
 
     this.crud.getAssetStatuses().subscribe({
       next: (s) => {
@@ -233,6 +214,20 @@ export class AddDetailedAsset implements OnInit {
       },
       error: () => {
         this.statuses = [];
+        this.cd.detectChanges();
+      }
+    });
+  }
+
+  /** Re-reads the inventory listing on its own, without the categories and statuses. */
+  private loadAssets(): void {
+    this.crud.getDetailedAssets().subscribe({
+      next: (d) => {
+        this.assets = d;
+        this.cd.detectChanges();
+      },
+      error: () => {
+        this.assets = [];
         this.cd.detectChanges();
       }
     });
@@ -432,7 +427,6 @@ export class AddDetailedAsset implements OnInit {
       this.assetTagSelected[id] = flag;
     }
   }
-
 
   toggleSelectAll(e: Event): void {
     const checked = !!(e.target as HTMLInputElement).checked;
@@ -934,13 +928,13 @@ export class AddDetailedAsset implements OnInit {
       .filter((tag) => tag.startsWith(`CSV-${prefix}-`));
 
     const maxNumber = existingTags.reduce((max, tag) => {
-      const match = tag.match(new RegExp(`^CSV-${prefix}-(\\d{3})$`));
+      const match = tag.match(new RegExp(`^CSV-${prefix}-(\\d{4})$`));
       if (!match) return max;
       const value = Number(match[1]);
       return Number.isFinite(value) ? Math.max(max, value) : max;
     }, 0);
 
-    const nextNumber = (maxNumber + 1).toString().padStart(3, '0');
+    const nextNumber = (maxNumber + 1).toString().padStart(4, '0');
     this.model.AssetTag = `CSV-${prefix}-${nextNumber}`;
   }
 

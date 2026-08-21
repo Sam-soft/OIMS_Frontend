@@ -30,7 +30,8 @@ export class AssignDetailedAsset implements OnInit {
   assignments: any[] = [];
   employees: EmployeeDetail[] = [];
   search = '';
-  showAvailableOnly = true;
+  /** Off by default: the listing opens on the whole inventory, not just what is free. */
+  showAvailableOnly = false;
   isSubmitting = false;
   page = 1;
   pageSize = 10;
@@ -78,14 +79,6 @@ export class AssignDetailedAsset implements OnInit {
 
   totalPages() {
     return Math.max(1, Math.ceil(this.filteredAssets.length / this.pageSize));
-  }
-
-  prevPage() {
-    this.page = Math.max(1, this.page - 1);
-  }
-
-  nextPage() {
-    this.page = Math.min(this.totalPages(), this.page + 1);
   }
 
   gotoPage(n: number) {
@@ -143,12 +136,12 @@ export class AssignDetailedAsset implements OnInit {
   }
 
   get hasActiveFilters(): boolean {
-    return !!this.search?.trim() || !this.showAvailableOnly;
+    return !!this.search?.trim() || this.showAvailableOnly;
   }
 
   resetFilters(): void {
     this.search = '';
-    this.showAvailableOnly = true;
+    this.showAvailableOnly = false;
     this.page = 1;
   }
 

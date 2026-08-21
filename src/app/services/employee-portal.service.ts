@@ -1,6 +1,8 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { environment } from 'src/environments/environment';
+import { Observable, of } from 'rxjs';
+import { switchMap } from 'rxjs/operators';
 import { DetailedAssetHistory, ProcurementRequest } from './oims-crud.service';
 
 /**
@@ -86,8 +88,29 @@ export class EmployeePortalService {
     });
   }
 
-  getMyHistory() {
-    return this.http.get<DetailedAssetHistory[]>(`${this.base}/history`);
+  /**
+   * The employee's whole history. The endpoint pages its results, so a plain GET would
+   * stop at the first page and quietly hide the older events the screen filters over.
+   */
+  getMyHistory(): Observable<DetailedAssetHistory[]> {
+    // 1000 is the largest page the API accepts; the page count is a runaway guard.
+    const pageSize = 1000;
+    const maxPages = 50;
+
+    const readPage = (skip: number, collected: DetailedAssetHistory[], page: number): Observable<DetailedAssetHistory[]> =>
+      this.http
+        .get<DetailedAssetHistory[]>(`${this.base}/history`, { params: { skip, limit: pageSize } })
+        .pipe(
+          switchMap((batch) => {
+            const rows = collected.concat(batch ?? []);
+            if ((batch?.length ?? 0) < pageSize || page >= maxPages) {
+              return of(rows);
+            }
+            return readPage(skip + pageSize, rows, page + 1);
+          })
+        );
+
+    return readPage(0, [], 1);
   }
 
   getMyRequests() {
